@@ -3,9 +3,8 @@ name: release
 # Verifies every push and pull request, and produces the store-ready packages
 # for a v* tag or a manual run. No store is contacted here.
 #
-# Store screenshots and promotional art are not captured yet, so the package
-# and validator run with --allow-missing-media. Remove those two flags once
-# store/ has the final media; the default then enforces their presence.
+# Store screenshots and promotional art are committed at their exact listing
+# sizes; the strict package and validator enforce their presence on every run.
 
 on:
   push:
@@ -39,10 +38,10 @@ jobs:
         run: npm test
 
       - name: Package and validate
-        run: npm run release -- --allow-missing-media
+        run: npm run release
 
       - name: Validate packages and submission bundles
-        run: npm run validate -- --allow-missing-media
+        run: npm run validate
 
       - name: Check store listing is in sync
         run: node tools/store-listing.mjs --check

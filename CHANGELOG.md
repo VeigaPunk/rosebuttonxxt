@@ -7,6 +7,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- Real Chromium, Edge and Firefox integrated flows compare every color and font row, clipboard text, bundled interface fonts, foreground-tab state, navigation reasons, screenshots, CSP and offline behavior.
+- Store screenshots and promotional tiles are captured from real pixel and font picks on an offline demo page; strict release packaging and validation now require the media.
+
+### Changed
+
+- The panel refreshes `rbx:get-state` on tab activation and window focus, and places hex, `rgb()`, `hsl()`, `oklch()`, the `font` shorthand, `font-family`, size and weight in a compact most-used section above the folded complete families.
+- Firefox documentation now states that every navigation ends the picker grant. Firefox for Android has no shortcut; turning on stays on the page and a pick opens or raises the report tab.
+- Empty rows use one consistent disabled/not-applicable treatment across all 43 color and 70 font rows, and long declaration, `@font-face` and `FontFace` values use readable blocks without changing copied text.
+
+### Fixed
+
+- A picked 8-bit sRGB pixel no longer shows a gamut explanation unless one of its actual notation rows is out of gamut or gamut-mapped.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
@@ -15,7 +30,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Font report** covering the rendered family and how it was determined (`@font-face`, local font, generic family, or unknown), the computed font properties, the family stack, variants, features, variation settings, spacing, line height and the `@font-face` data behind the rendered family. It handles every way a browser can define a font: CSS longhands and the `font` shorthand, every size unit, weight forms, declaration blocks, inline styles, custom properties, `@font-face` and `local()`, preload links, the CSSOM, `FontFace` / `document.fonts`, canvas `ctx.font`, SVG presentation attributes, the legacy `<font>` element, and derived facts.
 - **Pixel report** with the 8-bit sRGB color as composited by the browser, in hex and in every notation of the rosebutton color core, plus the CSS click point, sampled device point and scale.
 - **Four targets from one source tree:** Chrome, Microsoft Edge, Firefox desktop and Firefox for Android. Chrome and Edge use the side panel, Firefox desktop uses the sidebar, and Firefox for Android opens the report in a normal tab.
-- **Per-tab switch:** the toolbar button, the `Alt+Shift+R` command on desktop and the panel switch turn the picker on or off for the current tab, with an `ON` badge and re-injection after same-origin navigations while the `activeTab` grant lasts.
+- **Per-tab switch:** the toolbar button, the `Alt+Shift+R` command on desktop and the panel switch turn the picker on or off for the current tab, with an `ON` badge. Chromium re-injects after same-origin navigations while the `activeTab` grant lasts; Firefox turns off at every new document.
 - **Fully offline operation:** no host permissions, `connect-src 'none'`, no remote code, no analytics or telemetry, and every font and asset inside the package.
 - **Color and font cores** as pure, DOM-free ES modules, with stable ids and no throwing for JSON input.
 - **Release tooling:** target builds, reproducible ZIPs, per-store submission bundles, package and listing validation with named offline rules (no host permissions, no remote URL loaded by packaged code, no network API, no dynamic code, `connect-src 'none'`, a bundled font with its license), store listing generation, a dry-run-first publisher that explains the first submission for a store whose item does not exist, and a `tools/repo-root.mjs` root resolver with `--root` and `ROSEBUTTONXXT_ROOT` overrides.
@@ -27,5 +42,5 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - The extension requests only `activeTab`, `scripting`, `storage` and `sidePanel`; the Firefox builds omit `sidePanel`, Firefox desktop uses `sidebar_action`, and Firefox for Android opens a tab. There is no `debugger`, no `<all_urls>` and no host permission.
 - Extension pages forbid network connections and remote code; the picker is a single packaged classic script injected with `scripting.executeScript`.
-- The only stored state is the latest report and the ids of tabs where the picker is on, both in memory-only `storage.session` and cleared when the browser session ends.
+- The only stored state is the latest report and operational per-tab/surface bookkeeping in memory-only `storage.session`, cleared when the browser session ends.
 - The Firefox builds declare `data_collection_permissions: { required: ["none"] }`.

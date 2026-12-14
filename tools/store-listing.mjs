@@ -1057,7 +1057,7 @@ ${(listing.privacyStatements ?? []).map((statement) => `- ${statement}`).join("\
 
 ## Images
 
-Capture the finished UI into \`store/screenshots/\` and the promo art into \`store/promo/\`. The packager copies only the files a store takes into its \`images/\` directory, under the exact filenames below. Missing files are reported separately as \`[missing-media]\`; nothing here is generated.
+The screenshots and promotional tiles are regenerated from real extension captures with \`npm run screenshots\`, into \`store/screenshots/\` and \`store/promo/\`. The packager copies only the files a store takes into its \`images/\` directory, under the exact filenames below. Missing files are reported separately as \`[missing-media]\`.
 
 | Role | Source | Pixels | Caption | Chrome | Edge | AMO |
 | --- | --- | --- | --- | --- | --- | --- |

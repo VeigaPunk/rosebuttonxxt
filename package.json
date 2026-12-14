@@ -11,7 +11,9 @@
     "release": "node tools/package.mjs",
     "validate": "node tools/validate-packages.mjs",
     "listing": "node tools/store-listing.mjs --write",
-    "publish": "node tools/publish.mjs"
+    "publish": "node tools/publish.mjs",
+    "e2e": "node tools/e2e/flow-chromium.mjs && node tools/e2e/flow-firefox.mjs",
+    "screenshots": "node tools/capture-store.mjs"
   },
   "engines": {
     "node": ">=24"

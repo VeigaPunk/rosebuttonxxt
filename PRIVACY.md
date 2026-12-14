@@ -10,7 +10,7 @@ rosebutton is a Manifest V3 browser extension that reports the font of selected 
 
 - **It collects nothing.** There is no analytics, telemetry, crash reporting, account system or advertising.
 - **It transmits nothing.** The extension makes no network request, has no server, and declares no host permissions.
-- **It stores two values, in memory only.** `storage.session` holds the latest report and the ids of tabs where the picker is on. Session storage is cleared when the browser session ends.
+- **It stores two values, in memory only.** `storage.session` holds the latest report and the operational state needed to track per-tab access and the report surface. Session storage is cleared when the browser session ends.
 - **It reads a page only while you have turned the picker on for that tab**, and only for a report: the selected text and its font data, or one capture of the visible tab from which a single pixel is kept.
 
 ## What the extension stores on your device
@@ -20,20 +20,22 @@ The extension writes exactly two keys, both in `storage.session`:
 | Key | Contents | Why |
 | --- | --- | --- |
 | `rbx:last` | The latest result: for a pixel report, the 8-bit sRGB color, the click point, the sampled screenshot pixel and the scale between them; for a font report, at most 120 characters of selected text, a sample of at most 60 characters per font run, an element description such as `p.lead`, computed font properties, and `@font-face` metadata, including the stylesheet and font-source URLs that describe those fonts; or an error message for a failed report. | The panel shows the latest report when it is opened or reloaded. |
-| `rbx:state` | `{ "tabs": { "<tabId>": true } }` — the browser-local ids of tabs where the picker is on. | The panel's switch and the per-tab on/off state. |
+| `rbx:state` | `tabs` holds the browser-local ids of tabs where the picker is on. When non-empty, `reasons` holds per-tab explanations, `origins` the origin for which access was granted, `targets` the page tab last acted on in a window, and `panelTab` the Android report tab id. | Per-tab state, navigation explanations, and opening or raising the correct report surface. |
 
-These keys contain no browsing history, page title, account identifier or persistent device identifier. The font metadata can include the stylesheet and font-source URLs named by the page, because they are part of the font report. The tab ids are numbers assigned by the browser and are meaningful only for the current browser session.
+The panel follows the tab in front: it asks for that tab's state again when another tab is activated or its window regains focus.
+
+These keys contain no chronological browsing history, page title, account identifier or persistent device identifier. The font metadata can include the stylesheet and font-source URLs named by the page, because they are part of the font report. An entry in `origins` is the current grant record for one tab, not a history of pages visited. Tab, window and panel ids are numbers assigned by the browser and are meaningful only for the current browser session.
 
 `storage.session` is the browser's memory-only extension storage, and the browser clears it when the browser session ends. The extension's background writes the two keys and its panel page reads them; web pages have no access to this storage. The extension keeps no other copy: a new report replaces `rbx:last`, and `rbx:state` is rewritten when a tab is turned on or off. There is no report history.
 
 ## What the extension reads on web pages
 
-The extension gets page access only from `activeTab`, a temporary grant created when you click the toolbar button or, where the browser implements it, run the `toggle-picker` command. It has no `host_permissions` and no `<all_urls>` access. On a tab where the picker is on, the packaged picker script runs in the top frame and in every frame that grant reaches, and it reads only what a report needs:
+The extension gets page access only from `activeTab`, a temporary grant created when you click the toolbar button, choose the Extensions-menu action, or, where the browser implements it, run the `toggle-picker` command. It has no `host_permissions` and no `<all_urls>` access. On a tab where the picker is on, the packaged picker script runs in the top frame and in every frame that grant reaches, and it reads only what a report needs:
 
 - **For a font report:** the selected text (at most 120 characters in the report, with the walk capped at 200 text nodes and 20,000 characters), the elements that contain it, their computed font properties, and the `@font-face` rules and stylesheet information that describe the fonts in use. Hidden text is skipped.
 - **For a pixel report:** the click point, the size and scale of the viewport, and one capture of the visible part of the tab, taken by the extension's background at the moment of the click. The capture shows whatever the tab shows at that moment. The extension reads the one pixel under the click from it, in memory, and keeps only that pixel's color: the capture is not stored and not sent.
 
-While the picker is on, a primary-button click is consumed by the extension so that it does not navigate and no page handler runs; a drag is left alone so that selecting text still works. `Esc`, the toolbar button, the panel switch, or a navigation the grant cannot follow turns the picker off for that tab. The extension does not run on pages where the browser refuses the injection.
+While the picker is on, every primary-button `click` is consumed by the extension so that it does not navigate and no page click handler runs. A selection-creating drag or double click keeps its selection and is not reported, but its ending click is still consumed. `Esc`, the toolbar button, or the panel switch turns the picker off. Chromium preserves a same-origin grant; Firefox ends it at every new document, so every Firefox navigation turns the picker off. A cross-origin navigation or restricted page also turns it off with an explanation. The extension does not run on pages where the browser refuses the injection.
 
 No page data is sent anywhere. Font detection uses the fonts the page has already loaded and measurements made in the browser; the extension downloads no font and contacts no font service.
 
@@ -68,13 +70,13 @@ font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-ac
 
 | Permission or manifest key | Purpose |
 | --- | --- |
-| `activeTab` | The only page access. It is granted by your toolbar click or `toggle-picker` command, for that tab, and lets the extension inject the picker and read the visible tab for a report. It is temporary and does not grant access to other tabs or sites. |
+| `activeTab` | The only page access. It is granted by your toolbar click, Extensions-menu action or `toggle-picker` command, for that tab, and lets the extension inject the picker and read the visible tab for a report. It is temporary and does not grant access to other tabs or sites. |
 | `scripting` | Injects the packaged classic picker script into the tab and the frames the `activeTab` grant reaches. It does not inject remote code. |
 | `storage` | Reads and writes the two `storage.session` keys described above. Nothing is written to persistent storage. |
 | `sidePanel` | Shows the report in the side panel on Chrome and Edge. |
 | `sidebar_action` (Firefox desktop) | Shows the report in Firefox's sidebar. This is a manifest key, not a permission, and the Firefox builds do not request `sidePanel`. |
 | `action`, `commands` | The toolbar button and, on Chrome, Edge and Firefox desktop, the `Alt+Shift+R` toggle command. These are declarations, not permissions. Firefox for Android does not implement extension commands. |
-| Firefox Android | Uses the toolbar action to open the report in a normal tab; it has neither the desktop sidebar nor the `sidePanel` permission. |
+| Firefox Android | Uses the Extensions-menu action or panel switch without leaving the page when turning on; a pick opens or raises the report in a normal tab. It has neither the desktop sidebar, the `sidePanel` permission nor the `commands` API. |
 
 The extension does not request `tabs`, `debugger`, `webRequest`, `cookies`, `history`, `<all_urls>` or any host permission.
 

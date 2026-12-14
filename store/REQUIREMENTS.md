@@ -144,7 +144,7 @@ The Firefox categories the manifest accepts are `none`, or one or more of the pe
 | `store/promo/small-tile-440x280.png` | 440×280 | Chrome, Edge | optional |
 | `store/promo/marquee-1400x560.png` | 1400×560 | Chrome, Edge | optional |
 
-The screenshots and the two promotional tiles are captured from the finished extension; until they exist, `tools/validate-packages.mjs` lists each absent file as `[missing-media]`, which is an error unless `--allow-missing-media` is given. `storeImages()` copies only the files a store takes into that store's `images/` directory, under the declared basename. The Edge large tile and the Chrome marquee are the same 1400×560 file.
+The screenshots and the two promotional tiles are captured from real pixel and font picks in the finished extension and are regenerated with `npm run screenshots`. `tools/validate-packages.mjs` lists any absent file as `[missing-media]`, which is an error unless `--allow-missing-media` is given. `storeImages()` copies only the files a store takes into that store's `images/` directory, under the declared basename. The Edge large tile and the Chrome marquee are the same 1400×560 file.
 
 ### Icons
 
