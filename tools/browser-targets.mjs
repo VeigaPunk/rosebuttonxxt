@@ -108,7 +108,8 @@ function firefoxManifest(base) {
  *   support"
  *   (https://extensionworkshop.com/documentation/develop/differences-between-desktop-and-android-extensions/).
  * - `sidebar_action`: same two sources (…/webextensions/manifest/sidebar_action.json);
- *   the toolbar action opens src/panel.html in a normal tab instead.
+ *   turning the picker on stays on the page, and a pick opens or raises
+ *   src/panel.html in a normal tab instead.
  *
  * This target is for unpacked sideload and end-to-end runs. AMO takes one file
  * per version, so the store ships firefoxManifest() for both applications. The
