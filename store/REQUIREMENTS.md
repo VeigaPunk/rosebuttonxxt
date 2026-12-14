@@ -5,7 +5,7 @@ Read against the official Chrome, Microsoft and Mozilla documentation on **2026-
 Two kinds of requirement appear below:
 
 - **documented** — the cited page states it in prose. The source column is that page.
-- **observed** — the number or rule is real (a dashboard character counter, a form, an uploader) but no official page states it. The source column is the closest official page or the public report that shows it, and the value can change without a documentation edit. `STORE_LIMITS[store].observed` in `tools/store-listing.mjs` lists the same items.
+- **observed** — the number or rule is real (a dashboard character counter, a form, an uploader) but no official page states it. The source column is the closest official page or the public report that shows it, and the value can change without a documentation edit. `STORE_LIMITS[store].observed` in `tools/store-listing.mjs` names the limit keys of this kind; the last section of this file lists every observed value.
 
 Both kinds are enforced by `validateListing()` (`tools/store-listing.mjs`) and `tools/validate-packages.mjs`. The listing source of truth is `store/listing.json`; `node tools/store-listing.mjs --check` fails when `store/listing.md` drifts from it, and absent artwork is reported separately as `[missing-media]`.
 
