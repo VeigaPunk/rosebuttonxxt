@@ -38,8 +38,19 @@ Hard requirements:
   turns it off. The panel has the same switch.
 - On is per tab. The background re-injects after same-origin navigations while the `activeTab`
   grant lasts; when injection is refused (cross-origin navigation, restricted page) the tab
-  goes off and the panel says how to turn it on again.
+  goes off and the panel says how to turn it on again. Chromium keeps the grant across
+  same-origin navigations; Firefox ends it with every new document, so there every navigation
+  turns the tab off, with the reason.
 - Badge text `ON` on tabs that are on.
+- Firefox for Android has no `commands` API: the toolbar (Extensions menu) entry is the only
+  switch there besides the panel's.
+- The panel shows the state of the tab in front: it asks again (`rbx:get-state`) when another
+  tab is activated or its window regains focus.
+- Tab surface (Firefox for Android): turning the picker on leaves the user on the page and
+  does not open or raise the panel tab. A pick opens the panel tab, or raises the one that
+  exists, so the report is what the user sees next. Turning off never opens or raises it.
+  Because nothing else shows there, the picker's confirmation element says when the picker
+  turns on and off for the page.
 
 ## The click
 
@@ -51,6 +62,9 @@ While on, in the top frame and every frame the grant reaches:
   that selection. The selection is still there afterwards.
 - Any other click → pixel report for the click point.
 - The click itself is consumed (no navigation, no page handler runs), in both cases.
+- No `click` activates the page while the picker is on: a gesture that created a selection
+  (a drag, or the second click of a double click) is not reported and keeps its selection,
+  but the `click` event it ends with is still consumed, so a link under it is not followed.
 - `Esc` turns the picker off for the tab.
 - The picker shows one small confirmation near the click (closed shadow root, immune to page
   CSS, absent from the screenshot that is sampled): the primary value (hex, or family name).
@@ -92,7 +106,9 @@ Background → picker (`tabs.sendMessage`): `{ type: "rbx:enable" }`, `{ type: "
 Background → pages: no message. It writes `storage.session`:
 
 - `rbx:last` → the last `Result`;
-- `rbx:state` → `{ tabs: { [tabId]: true } }`.
+- `rbx:state` → `{ tabs: { [tabId]: true } }`, plus the background's own bookkeeping when
+  non-empty (`reasons`, `origins`, `targets`, `panelTab`). Pages read `tabs` only and get the
+  `reason` from `rbx:get-state`.
 
 Pages read both on load and follow `storage.onChanged`.
 
