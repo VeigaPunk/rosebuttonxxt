@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
+and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-14
+
+### Added
+
+- **One-click reports.** A primary-button click on a page with selected text reports the font of that text; a click without a selection reports the color of the clicked pixel. The click is consumed, drags are left alone so text selection still works, and `Esc` turns the picker off.
+- **Font report** covering the rendered family and how it was determined (`@font-face`, local font, generic family, or unknown), the computed font properties, the family stack, variants, features, variation settings, spacing, line height and the `@font-face` data behind the rendered family. It handles every way a browser can define a font: CSS longhands and the `font` shorthand, every size unit, weight forms, declaration blocks, inline styles, custom properties, `@font-face` and `local()`, preload links, the CSSOM, `FontFace` / `document.fonts`, canvas `ctx.font`, SVG presentation attributes, the legacy `<font>` element, and derived facts.
+- **Pixel report** with the 8-bit sRGB color as composited by the browser, in hex and in every notation of the rosebutton color core, plus the CSS click point, sampled device point and scale.
+- **Four targets from one source tree:** Chrome, Microsoft Edge, Firefox desktop and Firefox for Android. Chrome and Edge use the side panel, Firefox desktop uses the sidebar, and Firefox for Android opens the report in a normal tab.
+- **Per-tab switch:** the toolbar button, the `Alt+Shift+R` command on desktop and the panel switch turn the picker on or off for the current tab, with an `ON` badge and re-injection after same-origin navigations while the `activeTab` grant lasts.
+- **Fully offline operation:** no host permissions, `connect-src 'none'`, no remote code, no analytics or telemetry, and every font and asset inside the package.
+- **Color and font cores** as pure, DOM-free ES modules, with stable ids and no throwing for JSON input.
+- **Release tooling:** target builds, reproducible ZIPs, per-store submission bundles, package and listing validation with named offline rules (no host permissions, no remote URL loaded by packaged code, no network API, no dynamic code, `connect-src 'none'`, a bundled font with its license), store listing generation, a dry-run-first publisher that explains the first submission for a store whose item does not exist, and a `tools/repo-root.mjs` root resolver with `--root` and `ROSEBUTTONXXT_ROOT` overrides.
+- **CI workflows:** a release workflow for tests, packaging, validation and artifacts, and a manual-only publish workflow with a dry run by default and an explicit live confirmation gate.
+- **Tests and validation:** Node unit tests for the color core, the font core, the picker, the background and the tools, plus a four-target package validator and reproducible ZIP checks.
+- Privacy policy, README, store requirements and changelog.
+
+### Security
+
+- The extension requests only `activeTab`, `scripting`, `storage` and `sidePanel`; the Firefox builds omit `sidePanel`, Firefox desktop uses `sidebar_action`, and Firefox for Android opens a tab. There is no `debugger`, no `<all_urls>` and no host permission.
+- Extension pages forbid network connections and remote code; the picker is a single packaged classic script injected with `scripting.executeScript`.
+- The only stored state is the latest report and the ids of tabs where the picker is on, both in memory-only `storage.session` and cleared when the browser session ends.
+- The Firefox builds declare `data_collection_permissions: { required: ["none"] }`.
