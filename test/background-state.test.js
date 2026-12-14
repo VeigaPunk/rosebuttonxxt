@@ -115,6 +115,7 @@ test("injection refusal produces an off state and a user-worded reason", async (
   assert.match(state.reason, /toolbar button/i);
   assert.deepEqual(api.session[KEY.STATE].tabs, {});
   assert.equal(attempts, 1);
+  assert.equal(api.calls.some(([name, , type]) => name === "tell" && type === MSG.DISABLE), false, "a refused injection has no document to notify");
 });
 
 test("same-origin navigation re-injects; another origin turns off with a reason", async () => {
@@ -129,6 +130,7 @@ test("same-origin navigation re-injects; another origin turns off with a reason"
   assert.equal(state.on, false);
   assert.equal(state.reason, navigationReason());
   assert.equal(api.calls.filter(([name]) => name === "inject").length, 2);
+  assert.equal(api.calls.some(([name, , type]) => name === "tell" && type === MSG.DISABLE), false, "the cross-origin document must not receive a disable message");
 });
 
 test("a loading event without a url leaves the tab on and injects nothing", async () => {
@@ -151,8 +153,8 @@ test("a refused re-injection clears badge and persisted on state", async () => {
   assert.equal(state.on, false);
   assert.equal(state.reason, navigationReason());
   assert.notEqual(state.reason, injectionReason(new Error("The tab cannot be scripted")));
-  assert.equal(api.calls.at(-1)[0], "tell");
-  assert.equal(api.calls.at(-1)[2], MSG.DISABLE);
+  assert.equal(api.calls.some(([name, , type]) => name === "tell" && type === MSG.DISABLE), false, "a document whose injection failed must not receive a disable message");
+  assert.deepEqual(api.calls.at(-1), ["badge", { tabId: 7, text: "" }]);
   assert.ok(api.calls.some(([name, value]) => name === "badge" && value.text === ""));
 });
 
