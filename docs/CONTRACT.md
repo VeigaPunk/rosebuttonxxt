@@ -27,7 +27,7 @@ Hard requirements:
   convention): the repository root loads unpacked in Chrome as is, and AMO needs no source
   upload. The picker is one classic script (`scripting.executeScript` injects classic scripts).
 - **Interface font:** `"JetBrainsMonoNL Nerd Font Mono"`, self-hosted from the files in
-  `/home/vgpnk/Projects/rosebutton/src/styles/fonts/` (SIL OFL 1.1, license shipped), with the
+  the rosebutton app's `src/styles/fonts/` (SIL OFL 1.1, license shipped), with the
   rosebutton look (tokens at the top of rosebutton's `src/styles/main.css`).
 - Node.js ≥ 24 for tools and tests (`node --test`), from fnm.
 
