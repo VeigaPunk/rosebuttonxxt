@@ -73,9 +73,11 @@ function deviceCoordinate(cssPx, scale) {
  * @param {Size} bitmap Captured screenshot dimensions, device px.
  * @param {number} dpr `devicePixelRatio` of the page (it includes page zoom).
  * @param {number} [visualScale] `visualViewport.scale`; 1 when the property is absent.
+ * @param {{ allowExtraHeight?: boolean }} [options] Fenix may return a taller bitmap than
+ *   the layout viewport, with page (0,0) at the bitmap origin; nowhere else is a mismatch accepted.
  * @returns {Mapping}
  */
-export function mapScreenshotPoint(point, viewport, bitmap, dpr, visualScale = 1) {
+export function mapScreenshotPoint(point, viewport, bitmap, dpr, visualScale = 1, options = {}) {
   // Checked first: while the user is pinch-zoomed, no screenshot pixel corresponds to the CSS
   // point the page reported, whatever the rest of the numbers say.
   if (!isFiniteNumber(visualScale) || Math.abs(visualScale - 1) > PINCH_TOLERANCE) {
@@ -110,8 +112,11 @@ export function mapScreenshotPoint(point, viewport, bitmap, dpr, visualScale = 1
   // device-pixel ratio, and that ratio must be the page's dpr. The tolerance is the rounding of
   // innerWidth/innerHeight (one CSS px = dpr device px) plus one device pixel for the captured
   // bitmap, and nothing more.
+  const extraHeight = options.allowExtraHeight === true
+    ? Math.max(0, Math.round(bitmap.height - viewport.height * dpr))
+    : 0;
   const scaleX = bitmap.width / viewport.width;
-  const scaleY = bitmap.height / viewport.height;
+  const scaleY = (bitmap.height - extraHeight) / viewport.height;
   const roundingDevicePx = dpr + ROUNDING_DEVICE_PX;
   const roundingX = (roundingDevicePx + ROUNDING_SLACK) / viewport.width;
   const roundingY = (roundingDevicePx + ROUNDING_SLACK) / viewport.height;
@@ -253,10 +258,11 @@ export async function decodeCapturedPng(dataUrl) {
  * @param {string} dataUrl The screenshot data URL produced by the background.
  * @param {{ point: Point, viewport: Size, dpr: number, visualScale?: number }} pick
  *   The `rbx:pick` pixel fields, in CSS px.
+ * @param {{ allowExtraHeight?: boolean }} [options] capture-layout allowances
  * @returns {Promise<{ rgba: [number, number, number, number], point: Point,
  *   device: Point, scale: number }>}
  */
-export async function sampleCapturedPixel(dataUrl, pick) {
+export async function sampleCapturedPixel(dataUrl, pick, options = {}) {
   const shot = await decodeCapturedPng(dataUrl);
   const mapping = mapScreenshotPoint(
     pick?.point,
@@ -264,6 +270,7 @@ export async function sampleCapturedPixel(dataUrl, pick) {
     shot,
     pick?.dpr,
     pick?.visualScale,
+    options,
   );
   if (!mapping.ok) throw new Error(mapping.message);
   const { x, y } = mapping.device;

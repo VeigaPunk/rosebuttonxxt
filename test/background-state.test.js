@@ -204,17 +204,26 @@ test("a failing badge does not fail turning a tab on", async () => {
   assert.ok(api.calls.some(([name, , type]) => name === "tell" && type === MSG.ENABLE));
 });
 
-test("Android opens the panel only after the picker turned on and reuses its tab", async () => {
+test("Android leaves the page alone on toggles and raises the panel only for picks", async () => {
   const api = fakeApi();
   api.surface = "tab";
   const background = createBackground(api);
-  const tab = { id: 7, windowId: 2, active: false, url: "https://one.test/a" };
+  const tab = { id: 7, windowId: 2, active: true, url: "https://one.test/a" };
   const opens = () => api.calls.filter(([name]) => name === "open");
+  const fontPick = () => request(api, {
+    type: MSG.PICK,
+    kind: "font",
+    report: { text: "Rose", chars: 4, truncated: false, runs: [], notes: [] },
+  }, { tab });
 
   api.events.action.emit(tab);
-  assert.deepEqual(opens(), [], "a tab surface needs no gesture, so nothing opens synchronously");
+  assert.deepEqual(opens(), [], "turning on never opens the panel synchronously");
   assert.deepEqual(await background.stateForTab(7), { on: true, tabId: 7, surface: "tab" });
-  assert.deepEqual(opens(), [["open", { tabId: null }]]);
+  assert.deepEqual(opens(), [], "turning on leaves the user on the page");
+  assert.equal(api.session[KEY.STATE].panelTab, undefined);
+
+  assert.equal((await fontPick()).ok, true);
+  assert.deepEqual(opens(), [["open", { tabId: null }]], "the first pick opens the panel");
   assert.equal(api.session[KEY.STATE].panelTab, 99);
 
   api.events.action.emit(tab);
@@ -222,7 +231,9 @@ test("Android opens the panel only after the picker turned on and reuses its tab
   assert.deepEqual(opens(), [["open", { tabId: null }]], "turning off never opens the panel");
   api.events.action.emit(tab);
   assert.deepEqual(await background.stateForTab(7), { on: true, tabId: 7, surface: "tab" });
-  assert.deepEqual(opens(), [["open", { tabId: null }], ["open", { tabId: 99 }]]);
+  assert.deepEqual(opens(), [["open", { tabId: null }]], "turning on again leaves the page alone");
+  assert.equal((await fontPick()).ok, true);
+  assert.deepEqual(opens(), [["open", { tabId: null }], ["open", { tabId: 99 }]], "a later pick raises the existing panel");
 });
 
 test("a panel tab sender without a tracked target answers no tab and queries nothing", async () => {
@@ -274,8 +285,8 @@ test("get-state and set-on reply with the documented State shape", async () => {
   assert.equal(background.onTabs.size, 0);
 });
 
-test("Android panel keeps its tracked target instead of toggling the panel tab", async () => {
-  const active = { id: 99, windowId: 2, active: true, url: "moz-extension://fixture/src/panel.html" };
+test("Android panel keeps its tracked target across Fenix's different tab window ids", async () => {
+  const active = { id: 99, windowId: 15, active: true, url: "moz-extension://fixture/src/panel.html" };
   const api = fakeApi({ active });
   api.surface = "tab";
   api.runtime.getURL = (path) => `moz-extension://fixture/${path}`;

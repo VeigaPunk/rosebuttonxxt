@@ -6,13 +6,14 @@
 //
 // A primary click means:
 //   - pointer moved more than 4 CSS px, or this gesture created a selection
-//       -> a drag: nothing is intercepted and nothing is reported;
+//       -> a drag: no report, and the selection is left as the gesture made it;
 //   - a non-collapsed selection existed before the gesture
 //       -> a font report for that selection, restored afterwards;
 //   - any other click
 //       -> a pixel report for the click point, mapped to the top viewport.
-// Both picks consume the click (capture phase, link navigation and page click handlers
-// stopped). Escape turns the picker off for the tab.
+// Every click that ends a primary gesture is consumed (capture phase, link navigation
+// and page click handlers stopped), whether it reports or not. Escape turns the picker
+// off for the tab.
 //
 // The page never sees a named global: the only state this script leaves behind is one
 // symbol-keyed controller on the isolated world's global, so re-injection is idempotent.
@@ -531,7 +532,7 @@
    * Browser installation. The controller is created once per content-script world.
    * ------------------------------------------------------------------ */
 
-  function installPicker(global, doc) {
+  function installPicker(global, doc, inheritedRuntime = null) {
     let existing = null;
     try {
       existing = global[MARKER];
@@ -540,7 +541,7 @@
     }
     if (existing && typeof existing === "object") return existing;
 
-    const controller = createController(global, doc);
+    const controller = createController(global, doc, inheritedRuntime);
     const handle = Object.freeze({
       version: 1,
       enable: controller.enable,
@@ -555,10 +556,10 @@
     return handle;
   }
 
-  function createController(global, doc) {
+  function createController(global, doc, inheritedRuntime = null) {
     const browser = global.browser;
     const chrome = global.chrome;
-    const runtime = (browser && browser.runtime) || (chrome && chrome.runtime) || null;
+    const runtime = inheritedRuntime || (browser && browser.runtime) || (chrome && chrome.runtime) || null;
     // Firefox runs content scripts in a sandbox whose prototype is the window, so the
     // script global is not the window itself: `parent === window` comparisons and event
     // targets need the real one.
@@ -574,6 +575,8 @@
       nextNodeId: 1,
       probe: undefined,
       installed: false,
+      frameObserver: null,
+      frameControls: new Map(),
     };
 
     function nodeId(node) {
@@ -602,12 +605,133 @@
         return false;
       }
       try {
-        runtime.onMessage.addListener(onRuntimeMessage);
+        // A controller installed into a child DOM by its parent shares the parent's
+        // runtime for sending, but the parent owns its enable/disable lifecycle. Adding
+        // another listener there would arm it twice when the tab is toggled.
+        if (!inheritedRuntime) runtime.onMessage.addListener(onRuntimeMessage);
       } catch {
         return false;
       }
       state.installed = true;
       return true;
+    }
+
+    /* executeScript(allFrames) reaches the frames that exist at injection time. A frame
+     * inserted later cannot be scripted from a content script, but an already granted
+     * same-origin frame needs no new permission: its DOM can host this same controller.
+     * Cross-origin access still throws and is left to the browser's activeTab grant. */
+    function releaseFrameControl(control) {
+      try {
+        if (control.handle) control.handle.disable();
+      } catch {
+        // The frame may already have navigated away.
+      }
+      try {
+        // The next off/on performs allFrames injection again. Removing the manual
+        // controller's marker lets that injection create the frame's own-runtime
+        // controller instead of reusing a send-only one with no message listener.
+        if (control.view) delete control.view[MARKER];
+      } catch {
+        // A frozen global simply keeps an inert, disabled marker.
+      }
+      control.handle = null;
+      control.document = null;
+      control.view = null;
+    }
+
+    function watchFrame(frame) {
+      const previous = state.frameControls.get(frame);
+      if (previous) {
+        previous.arm();
+        return;
+      }
+      const control = { document: null, view: null, handle: null, arm: null };
+      control.arm = () => {
+        if (!state.armed) return;
+        let childView = null;
+        let childDoc = null;
+        try {
+          childView = frame.contentWindow;
+          childDoc = frame.contentDocument;
+        } catch {
+          // A cross-origin frame is not DOM-accessible to this granted frame.
+        }
+        if (!childView || !childDoc) return;
+        if (control.handle && control.document === childDoc) {
+          control.handle.enable();
+          return;
+        }
+        try {
+          releaseFrameControl(control);
+          // Firefox does not expose the child frame's extension namespace through its
+          // parent's isolated world. The parent's runtime is the same granted extension
+          // and still reports the correct tab; point mapping remains in the child document.
+          control.handle = installPicker(childView, childDoc, runtime);
+          control.document = childDoc;
+          control.view = childView;
+          control.handle.enable();
+        } catch {
+          control.handle = null;
+          control.document = null;
+          control.view = null;
+        }
+      };
+      state.frameControls.set(frame, control);
+      try {
+        frame.addEventListener("load", control.arm);
+      } catch {
+        state.frameControls.delete(frame);
+        return;
+      }
+      control.arm();
+    }
+
+    function eachFrame(node, callback) {
+      if (!node || node.nodeType !== ELEMENT_NODE) return;
+      if (String(node.localName).toLowerCase() === "iframe") callback(node);
+      if (typeof node.querySelectorAll === "function") {
+        for (const frame of node.querySelectorAll("iframe")) callback(frame);
+      }
+    }
+
+    function forgetFrames(node) {
+      eachFrame(node, (frame) => {
+        const control = state.frameControls.get(frame);
+        if (!control) return;
+        state.frameControls.delete(frame);
+        try {
+          frame.removeEventListener("load", control.arm);
+          releaseFrameControl(control);
+        } catch {
+          // A detached document needs no further cleanup.
+        }
+      });
+    }
+
+    function watchFrames() {
+      // On an off/on toggle the background's allFrames injection reaches the late frame
+      // too and creates its real, own-runtime controller there. The manual controller was
+      // disabled and its marker released on off, so it cannot duplicate that report.
+      if (state.frameObserver) return;
+      let Observer = null;
+      try {
+        Observer = view.MutationObserver || global.MutationObserver;
+      } catch {
+        Observer = null;
+      }
+      if (typeof Observer !== "function") return;
+      try {
+        state.frameObserver = new Observer((records) => {
+          if (!state.armed) return;
+          for (const record of records) {
+            for (const node of record.removedNodes) forgetFrames(node);
+            for (const node of record.addedNodes) eachFrame(node, watchFrame);
+          }
+        });
+        state.frameObserver.observe(doc, { childList: true, subtree: true });
+      } catch {
+        state.frameObserver = null;
+      }
     }
 
     function enable() {
@@ -642,6 +766,8 @@
       // A document that is unloaded or parked in the back/forward cache must not come
       // back armed: the background arms the page again when the tab is still on.
       view.addEventListener("pagehide", disable, capture);
+      watchFrames();
+      showConfirmation(16, 16, "Rosebutton on");
     }
 
     /**
@@ -677,7 +803,15 @@
         }
         state.abort = null;
       }
+      if (state.frameObserver) {
+        state.frameObserver.disconnect();
+        state.frameObserver = null;
+      }
+      if (wasArmed) {
+        for (const control of state.frameControls.values()) releaseFrameControl(control);
+      }
       hideConfirmation();
+      if (wasArmed) showConfirmation(16, 16, "Rosebutton off", true);
       return wasArmed;
     }
 
@@ -762,8 +896,8 @@
       if (event.button !== undefined && event.button !== 0) return;
       if (gesture.cancelled || gesture.multi) return;
       // The later clicks of a double or triple click are classified like any other: when
-      // they select a word or a paragraph the gesture created a selection and is left
-      // alone, otherwise (a link, an image) they are picked and consumed.
+      // they select a word or a paragraph the gesture created a selection, so nothing is
+      // reported, but the click is still consumed like every other primary click.
       if (typeof event.pointerId === "number" && event.pointerId !== gesture.pointerId) return;
       if (Date.now() - (gesture.endedAt || gesture.startAt) > 1500) return;
 
@@ -787,15 +921,16 @@
         hadSelection: gesture.before ? !gesture.before.collapsed : false,
         selectionCreated: created,
       });
-      if (mode === "ignore") return;
-
-      // Both picks consume the click. mousedown/pointerdown are deliberately untouched
-      // so a real drag can still create a selection.
+      // Every click that ends a primary gesture is consumed, including a drag or the
+      // click that selected a word: those report nothing, but must not follow a link or
+      // reach a page click handler. mousedown/pointerdown stay untouched so a drag can
+      // still create a selection.
       event.preventDefault();
       event.stopImmediatePropagation();
       event.stopPropagation();
       state.consumedMultiClick = event.detail > 1;
 
+      if (mode === "ignore") return;
       if (mode === "font") handleFontPick(gesture.before, x, y);
       else handlePixelPick(x, y);
     }
@@ -2621,9 +2756,9 @@
      * closed shadow root, inline `!important` styles and the top layer keep page CSS out;
      * the only font it names is `monospace`, so showing it never loads a font.
      */
-    function showConfirmation(x, y, label) {
+    function showConfirmation(x, y, label, whenOff = false) {
       hideConfirmation();
-      if (!state.armed) return;
+      if (!state.armed && !whenOff) return;
       const full = String(label === undefined || label === null ? "" : label).trim();
       if (!full) return;
       const short = takeCodePoints(full, 64);

@@ -34,7 +34,7 @@
 // Writes result.json and screenshots under /fast/scratch/rosebuttonxxt-picker/<name>/ and exits 0
 // only when every step passes.
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -90,6 +90,8 @@ const RED = [255, 0, 0];
 const BLUE = [0, 0, 255];
 const BLOCK = { left: 100, top: 120, width: 200, height: 150 };
 const FIXTURE_FONT_FAMILY = "RoseFixture Sans";
+const LOCAL_FONT_FAMILY = "DejaVu Sans";
+const FAILED_FONT_FAMILY = "Rose Failed Local";
 const HOSTILE_CSP = "default-src 'self'; style-src 'self'; img-src 'none'; script-src 'none'; font-src 'none'; connect-src 'none'";
 
 const log = (message) => process.stdout.write(`[picker-e2e] ${message}\n`);
@@ -710,6 +712,23 @@ class Browser {
     }
   }
 
+  async touchTap(x, y) {
+    await this.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] }, this.page);
+    await this.cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, this.page);
+  }
+
+  async touchDrag(from, to, steps = 10) {
+    await this.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y, id: 1 }] }, this.page);
+    for (let index = 1; index <= steps; index += 1) {
+      await this.cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: from.x + ((to.x - from.x) * index) / steps, y: from.y + ((to.y - from.y) * index) / steps, id: 1 }],
+      }, this.page);
+      await sleep(16);
+    }
+    await this.cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, this.page);
+  }
+
   async drag(from, to, steps = 14) {
     await this.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x, y: from.y, buttons: 0 }, this.page);
     await this.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: from.x, y: from.y, button: "left", buttons: 1, clickCount: 1 }, this.page);
@@ -1046,7 +1065,31 @@ try {
     const rotated = await a.pick(140, 120);
     check(rotated.kind === "error" && rotated.tool === "pixel" && /rotated|skewed/i.test(rotated.message),
       `a click in the rotated iframe produced ${JSON.stringify(rotated).slice(0, 300)}; it must be an ErrorResult, never a guessed pixel`);
-    return `picker in ${frames} frames; plain ${JSON.stringify(inside.point)} = ${rgbText(inside.rgba)}; bordered (382,82) = ${rgbText(first.rgba)}, (381,81) = ${rgbText(before.rgba)}; rotated -> ErrorResult "${rotated.message}"`;
+    await a.evaluate(a.page, `(() => {
+      const frame = document.createElement("iframe");
+      frame.id = "late";
+      frame.title = "same-origin frame added after enable";
+      frame.src = "/inner.html";
+      frame.style.cssText = "position:absolute;left:650px;top:300px;width:200px;height:220px;border:0";
+      document.body.appendChild(frame);
+    })()`);
+    await waitFor(() => a.evaluate(a.page, "document.getElementById('late')?.contentDocument?.readyState === 'complete'"), "the late same-origin iframe to load", 10_000);
+    await waitFor(async () => (await a.pickerFrames()) === 5, "the picker to reach the frame added after enable", 5000);
+    const late = await a.pick(750, 400);
+    checkPixel(late, INNER_BLOCK, { x: 750, y: 400 }, { x: 750, y: 400 }, 1, "inside the iframe added after enable");
+    await a.evaluate(a.panel, `(() => {
+      window.__roseLateCount = 0;
+      if (window.__roseLateListener) chrome.storage.onChanged.removeListener(window.__roseLateListener);
+      window.__roseLateListener = (changes, area) => { if (area === "session" && changes[${JSON.stringify(KEY.LAST)}]?.newValue) window.__roseLateCount += 1; };
+      chrome.storage.onChanged.addListener(window.__roseLateListener);
+      return true;
+    })()`);
+    await a.restartPicker();
+    const lateAgain = await a.pick(750, 400);
+    checkPixel(lateAgain, INNER_BLOCK, { x: 750, y: 400 }, { x: 750, y: 400 }, 1, "late iframe after off/on");
+    await sleep(400);
+    check((await a.evaluate(a.panel, "window.__roseLateCount")) === 1, "one click in the re-enabled late iframe produced duplicate reports");
+    return `picker initially in ${frames} frames and reached the late frame without a new toggle; after off/on one late-frame click still wrote exactly one report; plain ${JSON.stringify(inside.point)} = ${rgbText(inside.rgba)}; bordered (382,82) = ${rgbText(first.rgba)}, (381,81) = ${rgbText(before.rgba)}; late (750,400) = ${rgbText(late.rgba)}; rotated -> ErrorResult "${rotated.message}"`;
   });
 
   // ── The confirmation is never in the sampled screenshot ────────────────────────────────
@@ -1105,7 +1148,21 @@ try {
     check(confirmation.text === FIXTURE_FONT_FAMILY, `confirmation text ${JSON.stringify(confirmation.text)}, expected the rendered family`);
     check(fontRequests() === requestsBefore, `the font pick or its confirmation requested the font file again (${requestsBefore} -> ${fontRequests()})`);
     await waitFor(async () => (await a.panelText()).includes(FIXTURE_FONT_FAMILY), "the real panel to show the rendered family", 5000);
-    return `declared ${JSON.stringify(picked.run.computed.fontFamily)}; rendered ${JSON.stringify(picked.run.rendered.family)} (${picked.run.rendered.method}); face ${JSON.stringify(face.src)} ${face.status}; confirmation ${JSON.stringify(confirmation.text)}; no font request; selection survived with ${picked.selectionAfter.length} characters`;
+
+    const families = execFileSync("fc-list", [":", "family"], { encoding: "utf8" });
+    check(families.split("\n").some((line) => line.split(",").includes(LOCAL_FONT_FAMILY)), `${LOCAL_FONT_FAMILY} is not installed according to fc-list`);
+    const local = await pickFont(a, "#local");
+    check(local.run.rendered.family === LOCAL_FONT_FAMILY && local.run.rendered.method === "local",
+      `installed local stack rendered ${JSON.stringify(local.run.rendered)}, expected ${LOCAL_FONT_FAMILY} by measurement`);
+    const fallback = await pickFont(a, "#fallback");
+    check(fallback.run.rendered.family === LOCAL_FONT_FAMILY && fallback.run.rendered.method === "local",
+      `missing first family did not fall through by measurement: ${JSON.stringify(fallback.run.rendered)}`);
+    const failedStatus = await a.evaluate(a.page, `[...document.fonts].find((face) => face.family.replace(/["']/g, "") === "${FAILED_FONT_FAMILY}")?.status`);
+    check(failedStatus === "error", `the failed page-declared face has status ${failedStatus}, expected error`);
+    const failed = await pickFont(a, "#failed");
+    check(failed.run.rendered.method !== "local" && failed.run.rendered.family !== FAILED_FONT_FAMILY && failed.run.rendered.method === "generic" && failed.run.rendered.generic === "serif",
+      `failed @font-face was reported as a usable local font: ${JSON.stringify(failed.run.rendered)}`);
+    return `declared ${JSON.stringify(picked.run.computed.fontFamily)}; rendered ${JSON.stringify(picked.run.rendered.family)} (${picked.run.rendered.method}); face ${JSON.stringify(face.src)} ${face.status}; local ${JSON.stringify(local.run.rendered)}; missing-first fallback ${JSON.stringify(fallback.run.rendered)}; failed @font-face status ${failedStatus} -> ${JSON.stringify(failed.run.rendered)}; confirmation ${JSON.stringify(confirmation.text)}; no font request; selections survived`;
   });
 
   // ── Preselected text: generic stack ────────────────────────────────────────────────────
@@ -1192,11 +1249,56 @@ try {
   });
 
   // ── Link click is consumed, no navigation ─────────────────────────────────────────────
-  await step("E2E.13", "link click and double click are consumed: no navigation, no page handler, pixel reported", async () => {
+  await step("E2E.13", "every link click is consumed, including selection drags and the second click of a double click", async () => {
     await a.navigate("/link.html");
     await a.restartPicker();
     const result = await a.pick(55, 110);
     checkPixel(result, RP, { x: 55, y: 110 }, { x: 55, y: 110 }, 1, "link box background");
+
+    const textRect = await a.evaluate(a.page, `(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("selectlink").firstChild);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, cy: rect.top + rect.height / 2 };
+    })()`);
+    await a.clearLast();
+    await a.drag({ x: textRect.left + 5, y: textRect.cy }, { x: textRect.left + Math.min(140, textRect.width - 2), y: textRect.cy });
+    await sleep(500);
+    check(!(await a.last()), "a selection drag inside the link produced a report");
+    const draggedSelection = await a.selectionText();
+    check(draggedSelection.length > 0, `the selection drag did not keep its selection: ${JSON.stringify(await a.evaluate(a.page, "window.selectionTrail"))}`);
+    check((await a.evaluate(a.page, "location.pathname")) === "/link.html", "the click ending the selection drag followed the link");
+    await a.evaluate(a.page, "getSelection().removeAllRanges()");
+    await a.navigate("/link.html");
+    await a.restartPicker();
+
+    const word = await a.evaluate(a.page, `(() => {
+      const text = document.getElementById("selectlink").firstChild;
+      const range = document.createRange();
+      range.setStart(text, 0); range.setEnd(text, 6);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    await a.clearLast();
+    await a.evaluate(a.panel, `(() => {
+      window.__roseDoubleCount = 0;
+      if (window.__roseDoubleListener) chrome.storage.onChanged.removeListener(window.__roseDoubleListener);
+      window.__roseDoubleListener = (changes, area) => { if (area === "session" && changes[${JSON.stringify(KEY.LAST)}]?.newValue) window.__roseDoubleCount += 1; };
+      chrome.storage.onChanged.addListener(window.__roseDoubleListener);
+      return true;
+    })()`);
+    await a.doubleClick(word.x, word.y);
+    // The first pick's capture can run after the second mousedown has highlighted the word.
+    // Compare against that same rendered state, not the unselected text from before the gesture.
+    const wordRgb = (await a.capture()).image.at(Math.floor(word.x), Math.floor(word.y));
+    const firstOfDouble = await a.waitLast("the first click of the word double click", 5000);
+    checkPixel(firstOfDouble, wordRgb, word, { x: Math.floor(word.x), y: Math.floor(word.y) }, 1, "first click of the word double click");
+    await sleep(600);
+    check((await a.evaluate(a.panel, "window.__roseDoubleCount")) === 1, "the selection-creating second click wrote another result");
+    check((await a.selectionText()) === "Select", `the double click selection was not kept: ${JSON.stringify(await a.selectionText())}`);
+    check((await a.evaluate(a.page, "location.pathname")) === "/link.html", "the second click of the word double click followed the link");
+    await a.evaluate(a.page, "getSelection().removeAllRanges()");
+
     await a.clearLast();
     await a.doubleClick(330, 110);
     const second = await a.waitLast("pixel result for the double click on the empty link", 5000);
@@ -1206,13 +1308,14 @@ try {
     check(location === "/link.html", `a link click navigated to ${location}`);
     const pageHandlers = await a.evaluate(a.page, "window.linkClicks");
     check(pageHandlers === 0, `the consumed clicks reached ${pageHandlers} page handler(s)`);
-    return `click in <a id="link"> -> ${rgbText(result.rgba)}; double click in <a id="boxlink"> -> ${rgbText(second.rgba)}; location stayed ${location}; page click handlers=${pageHandlers}`;
+    return `click -> ${rgbText(result.rgba)}; selection drag kept ${JSON.stringify(draggedSelection)} with no report or navigation; word double click kept "Select", wrote one result for its first click only, and did not navigate; empty-link double click -> ${rgbText(second.rgba)}; page click/dblclick handlers=${pageHandlers}`;
   });
 
   // ── Hostile page CSS + strict CSP keeps the confirmation visible ───────────────────────
   await step("E2E.14", "hostile `* { all: unset !important }` + style-src CSP: confirmation still visible", async () => {
     await a.navigate("/hostile.html");
     await a.restartPicker();
+    await waitFor(async () => (await a.confirmation()) === null, "the enable confirmation to leave before the pixel-diff baseline", 4000);
     const clickPoint = { x: BLOCK.left + BLOCK.width / 2, y: BLOCK.top + BLOCK.height / 2 };
     const probeStyle = await a.evaluate(a.page, `(() => { const s = getComputedStyle(document.getElementById("probe")); return [s.color, s.fontSize, s.fontFamily, s.display, s.position].join("|"); })()`);
     const before = await a.capture();
@@ -1393,6 +1496,28 @@ try {
     return `set-on false -> off, no report; set-on true -> on, pick works; panel switch off/on, pick works; without a grant -> "${refused.reason}"`;
   });
 
+  // ── Trusted touch input through CDP ──────────────────────────────────────────────────────
+  await step("E2E.24", "real CDP touch: a tap picks, a touch-drag neither picks nor clicks the page", async () => {
+    await a.navigate("/pixel.html");
+    await a.restartPicker();
+    await a.evaluate(a.page, `window.__roseTouchClicks = 0; document.addEventListener("click", () => { window.__roseTouchClicks += 1; });`);
+    await a.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 }, a.page);
+    try {
+      await a.clearLast();
+      await a.touchTap(180, 180);
+      const tapped = await a.waitLast("pixel result for a real touch tap", 5000);
+      checkPixel(tapped, RP, { x: 180, y: 180 }, { x: 180, y: 180 }, 1, "touch tap");
+      await a.clearLast();
+      await a.touchDrag({ x: 110, y: 130 }, { x: 270, y: 240 });
+      await sleep(600);
+      check(!(await a.last()), "a touch-drag produced a pixel result");
+      check((await a.evaluate(a.page, "window.__roseTouchClicks")) === 0, "a consumed touch tap or drag reached the page click handler");
+      return `touch tap -> ${rgbText(tapped.rgba)} at ${JSON.stringify(tapped.point)}; 160×110 CSS px touch-drag -> no result; page click handlers=0`;
+    } finally {
+      await a.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false }, a.page).catch(() => undefined);
+    }
+  });
+
   // ── DPR 2: exact pixel coordinates ─────────────────────────────────────────────────────
   const b = await Browser.launch({ name: "dpr2", scaleFactor: 2 });
   browsers.push(b);
@@ -1481,7 +1606,7 @@ try {
   }
 }
 
-const EXPECTED_STEPS = 23;
+const EXPECTED_STEPS = 24;
 const ok = ONLY.length === 0 && fatal === null && steps.length === EXPECTED_STEPS && steps.every((entry) => entry.ok);
 const errors = Object.fromEntries(browsers.map((browser) => [browser.name, browser.errors]));
 await mkdir(SCRATCH, { recursive: true });
