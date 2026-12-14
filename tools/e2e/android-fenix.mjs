@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -100,6 +100,9 @@ async function ensureDevice() {
     }
     mkdirSync(TMP, { recursive: true });
     const log = path.join(TMP, `${DEVICE}-emulator.log`);
+    // The emulator outlives this script. It writes straight to the log file: a pipe back
+    // to this process would keep the script from exiting after its last check.
+    const logFd = openSync(log, "a");
     const child = spawn(EMULATOR, [
       "-avd", AVD_NAME,
       "-port", DEVICE.replace("emulator-", ""),
@@ -109,10 +112,9 @@ async function ensureDevice() {
     ], {
       env: { ...process.env, ANDROID_AVD_HOME: AVD_HOME, ANDROID_EMULATOR_HOME: path.join(SCRATCH, "emuhome"), TMPDIR: TMP },
       detached: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", logFd, logFd],
     });
-    child.stdout.on("data", (chunk) => writeFileSync(log, chunk, { flag: "a" }));
-    child.stderr.on("data", (chunk) => writeFileSync(log, chunk, { flag: "a" }));
+    closeSync(logFd);
     child.unref();
     await until(() => deviceOnline(), { timeout: 180_000, interval: 1000, label: `${DEVICE} to come online (log ${log})` });
   }

@@ -1480,8 +1480,13 @@ try {
     // The switch in the real panel page.
     const toggle = "document.querySelector('[data-picker-toggle]')";
     check((await a.evaluate(a.panel, `${toggle}.checked`)) === true, "the panel switch does not show the picker on");
+    // The panel disables its switch until the background has answered; a click on a
+    // disabled switch does nothing, for a person as for this script.
+    const switchReady = () => waitFor(async () => (await a.evaluate(a.panel, `${toggle}.disabled`)) === false, "the panel switch to be enabled", 5000);
+    await switchReady();
     await a.evaluate(a.panel, `${toggle}.click()`);
     await a.waitOn(false, "the panel switch to turn the picker off");
+    await switchReady();
     await a.evaluate(a.panel, `${toggle}.click()`);
     await a.waitOn(true, "the panel switch to turn the picker on");
     await a.waitPanelState((state) => state.on === true, "rbx:get-state after the panel switch");
