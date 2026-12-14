@@ -1,0 +1,146 @@
+name: publish
+
+# Manual store submission. This workflow never runs on a push.
+#
+# The default is a dry run: every request is printed with credentials redacted
+# and nothing is sent. A live upload needs all three of:
+#   dry_run: false
+#   live:    true
+#   confirm: publish rosebuttonxxt
+#
+# Secrets are injected per store, only into the step that publishes to it. See
+# README.md for where each value is obtained. The tool never prints a secret.
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Store to publish
+        type: choice
+        options: [all, chrome, edge, firefox]
+        default: all
+      dry_run:
+        description: Dry run (print the requests, send nothing)
+        type: boolean
+        default: true
+      live:
+        description: Allow a live upload; requires dry_run=false and the confirmation phrase
+        type: boolean
+        default: false
+      confirm:
+        description: "Type publish rosebuttonxxt to allow a live upload"
+        type: string
+        required: false
+        default: ""
+      notes:
+        description: Certification notes (Edge) or submission notes
+        type: string
+        required: false
+        default: "rosebutton store submission"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.store }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Check live confirmation gates
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          LIVE: ${{ inputs.live }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$LIVE" = "true" ] && [ "$DRY_RUN" != "false" ]; then
+            echo "::error::live=true requires dry_run=false"
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "false" ] && [ "$LIVE" != "true" ]; then
+            echo "::error::a live publish requires live=true"
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "false" ] && [ "$CONFIRM" != "publish rosebuttonxxt" ]; then
+            echo "::error::a live publish requires confirm to be exactly: publish rosebuttonxxt"
+            exit 1
+          fi
+          echo "live gates passed"
+
+      - name: Install web-ext
+        run: npm install --global web-ext@10.10.0
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Package and validate
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "false" ]; then
+            npm run release
+          else
+            npm run release -- --allow-missing-media
+          fi
+
+      - name: Check store listing is in sync
+        run: node tools/store-listing.mjs --check
+
+      - name: Publish to Chrome Web Store
+        if: inputs.store == 'all' || inputs.store == 'chrome'
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOTES: ${{ inputs.notes }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_ITEM_ID: ${{ secrets.CHROME_ITEM_ID }}
+        run: |
+          args=(--store chrome --notes "$NOTES")
+          if [ "$DRY_RUN" = "false" ]; then
+            args+=(--no-dry-run)
+          fi
+          node tools/publish.mjs "${args[@]}"
+
+      - name: Publish to Microsoft Edge Add-ons
+        if: inputs.store == 'all' || inputs.store == 'edge'
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOTES: ${{ inputs.notes }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+        run: |
+          args=(--store edge --notes "$NOTES")
+          if [ "$DRY_RUN" = "false" ]; then
+            args+=(--no-dry-run)
+          fi
+          node tools/publish.mjs "${args[@]}"
+
+      - name: Publish to Firefox AMO
+        if: inputs.store == 'all' || inputs.store == 'firefox'
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          NOTES: ${{ inputs.notes }}
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          args=(--store firefox --notes "$NOTES")
+          if [ "$DRY_RUN" = "false" ]; then
+            args+=(--no-dry-run)
+          fi
+          node tools/publish.mjs "${args[@]}"

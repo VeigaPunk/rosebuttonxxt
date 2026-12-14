@@ -1,0 +1,60 @@
+name: release
+
+# Verifies every push and pull request, and produces the store-ready packages
+# for a v* tag or a manual run. No store is contacted here.
+#
+# Store screenshots and promotional art are not captured yet, so the package
+# and validator run with --allow-missing-media. Remove those two flags once
+# store/ has the final media; the default then enforces their presence.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install web-ext
+        run: npm install --global web-ext@10.10.0
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Package and validate
+        run: npm run release -- --allow-missing-media
+
+      - name: Validate packages and submission bundles
+        run: npm run validate -- --allow-missing-media
+
+      - name: Check store listing is in sync
+        run: node tools/store-listing.mjs --check
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosebutton-extension
+          path: |
+            dist/*.zip
+            dist/release.json
+            dist/SHA256SUMS
+            dist/submission/**
+          if-no-files-found: error
+          retention-days: 14
