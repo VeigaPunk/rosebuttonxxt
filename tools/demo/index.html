@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Madder &amp; Bone — Field guide to pressed roses</title>
+    <!--
+      The page the store screenshots are taken on. It is served from a loopback-only HTTP
+      server by tools/capture-store.mjs; every asset is local. The field note is set in a
+      real @font-face over the OFL-1.1 JetBrains Mono NL file the extension already ships
+      (src/assets/fonts/OFL.txt). Nothing here requests the network.
+    -->
+    <style>
+      @font-face {
+        font-family: "Studio Mono";
+        src: url("/fonts/JetBrainsMonoNLNerdFontMono-Regular.woff2") format("woff2");
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+      }
+
+      :root {
+        --paper: #f2ebe0;
+        --paper-raised: #fbf6ed;
+        --ink: #1d1714;
+        --muted: #6e5f54;
+        --rule: rgba(29, 23, 20, 0.16);
+        --rose: #9f2b3f;
+        --rose-deep: #6d1d2b;
+        --ochre: #d9a05b;
+        --sage: #6f7d6a;
+        --bone: #e8d9c5;
+      }
+
+      * { box-sizing: border-box; }
+
+      html,
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+      }
+
+      body {
+        font-family: "C059", "DejaVu Serif", Georgia, serif;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      ::selection {
+        background: var(--rose);
+        color: #fff6ea;
+      }
+
+      .sheet {
+        width: 800px;
+        margin: 0 auto;
+        padding-top: 30px;
+      }
+
+      .masthead {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        border-bottom: 1px solid var(--rule);
+        padding-bottom: 13px;
+      }
+
+      .brand {
+        margin: 0;
+        font-size: 31px;
+        font-weight: 400;
+        letter-spacing: -0.01em;
+        line-height: 1;
+      }
+
+      .brand .amp {
+        color: var(--rose);
+        font-style: italic;
+      }
+
+      .mast-meta {
+        margin: 0;
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 9.5px;
+        letter-spacing: 0.2em;
+        line-height: 1.7;
+        text-align: right;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 208px;
+        gap: 30px;
+        align-items: end;
+        padding: 32px 0 28px;
+      }
+
+      .kicker {
+        margin: 0 0 13px;
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 9.5px;
+        font-weight: 600;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        color: var(--rose);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 55px;
+        font-weight: 400;
+        letter-spacing: -0.018em;
+        line-height: 1.02;
+      }
+
+      h1 em {
+        font-style: italic;
+        color: var(--rose);
+      }
+
+      .deck {
+        max-width: 500px;
+        margin: 17px 0 0;
+        font-size: 16px;
+        line-height: 1.52;
+        color: #4a3e35;
+      }
+
+      .hero-side {
+        margin: 0;
+        border-left: 1px solid var(--rule);
+        padding-left: 18px;
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 10.5px;
+        line-height: 1.75;
+        color: var(--muted);
+      }
+
+      .hero-side strong {
+        display: block;
+        margin-bottom: 7px;
+        font-size: 9.5px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--ink);
+      }
+
+      .plates {
+        display: grid;
+        grid-template-columns: 380px minmax(0, 1fr);
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .color-card {
+        margin: 0;
+        border: 1px solid var(--rule);
+        background: var(--paper-raised);
+        padding: 10px 10px 0;
+      }
+
+      .swatch {
+        height: 197px;
+        background: var(--rose);
+      }
+
+      .color-caption {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 3px 13px;
+      }
+
+      .color-caption .name {
+        font-size: 20px;
+        font-style: italic;
+      }
+
+      .color-caption code {
+        font-family: "Studio Mono", monospace;
+        font-size: 12px;
+        letter-spacing: 0.02em;
+        color: var(--rose-deep);
+      }
+
+      .note {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        border: 1px solid var(--rule);
+        border-left: 3px solid var(--rose);
+        background: var(--paper-raised);
+        padding: 18px 22px 16px;
+      }
+
+      .note-label {
+        margin: 0 0 12px;
+        font-family: "Studio Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--rose-deep);
+      }
+
+      .note-text {
+        margin: 0;
+        font-family: "Studio Mono", monospace;
+        font-size: 17px;
+        line-height: 1.85;
+        letter-spacing: -0.01em;
+      }
+
+      .note-foot {
+        margin: auto 0 0;
+        padding-top: 12px;
+        font-family: "Studio Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+
+      .palette {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 12px;
+        border-top: 1px solid var(--rule);
+        margin-top: 20px;
+        padding-top: 15px;
+      }
+
+      .chip { margin: 0; }
+
+      .chip-color {
+        height: 40px;
+        border: 1px solid rgba(29, 23, 20, 0.1);
+      }
+
+      .chip-text {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 7px;
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 8.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .chip-hex {
+        font-family: "Studio Mono", monospace;
+        font-size: 9px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--ink);
+      }
+
+      .footnote {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        margin: 14px 0 0;
+        padding-top: 8px;
+        border-top: 1px solid var(--rule);
+        font-family: "IBM Plex Sans", sans-serif;
+        font-size: 9px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header class="masthead">
+        <p class="brand">Madder <span class="amp">&amp;</span> Bone</p>
+        <p class="mast-meta">Vol. IV — Pigments<br>Studio notes, printed locally</p>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <p class="kicker">Field guide · No. 04</p>
+            <h1>The quiet <em>mathematics</em> of a pressed rose.</h1>
+            <p class="deck">Pigment is memory with a wavelength. We keep the petals, the
+              swatches, and the recipes that outlast the flower.</p>
+          </div>
+          <p class="hero-side"><strong>In this plate</strong>
+            One madder, read at one point.<br>
+            One note, set in one face.<br>
+            Nothing downloaded to say so.</p>
+        </section>
+
+        <section class="plates" aria-label="Plates">
+          <figure class="color-card">
+            <div class="swatch" id="pixel-target" aria-label="Rose madder swatch"></div>
+            <figcaption class="color-caption">
+              <span class="name">Rose madder</span>
+              <code>#9f2b3f</code>
+            </figcaption>
+          </figure>
+
+          <aside class="note">
+            <p class="note-label">Field note 04 / pigment</p>
+            <p class="note-text" id="font-target">A rose is a rose only while its madder holds. Press it, name it, and keep the light.</p>
+            <p class="note-foot">Set in Studio Mono · 17 / 31</p>
+          </aside>
+        </section>
+
+        <section class="palette" aria-label="Studio shelf">
+          <figure class="chip">
+            <div class="chip-color" style="background: #9f2b3f"></div>
+            <figcaption class="chip-text"><span>Madder</span><span class="chip-hex">9f2b3f</span></figcaption>
+          </figure>
+          <figure class="chip">
+            <div class="chip-color" style="background: #d9a05b"></div>
+            <figcaption class="chip-text"><span>Ochre</span><span class="chip-hex">d9a05b</span></figcaption>
+          </figure>
+          <figure class="chip">
+            <div class="chip-color" style="background: #6f7d6a"></div>
+            <figcaption class="chip-text"><span>Sage</span><span class="chip-hex">6f7d6a</span></figcaption>
+          </figure>
+          <figure class="chip">
+            <div class="chip-color" style="background: #e8d9c5"></div>
+            <figcaption class="chip-text"><span>Bone</span><span class="chip-hex">e8d9c5</span></figcaption>
+          </figure>
+          <figure class="chip">
+            <div class="chip-color" style="background: #2e2a2b"></div>
+            <figcaption class="chip-text"><span>Charcoal</span><span class="chip-hex">2e2a2b</span></figcaption>
+          </figure>
+        </section>
+
+        <p class="footnote"><span>Printed offline · no network in the studio</span><span>Plates from the studio shelf · MMXXVI</span></p>
+      </main>
+    </div>
+  </body>
+</html>
