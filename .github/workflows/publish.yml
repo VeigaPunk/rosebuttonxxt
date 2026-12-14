@@ -83,15 +83,7 @@ jobs:
         run: npm test
 
       - name: Package and validate
-        shell: bash
-        env:
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: |
-          if [ "$DRY_RUN" = "false" ]; then
-            npm run release
-          else
-            npm run release -- --allow-missing-media
-          fi
+        run: npm run release
 
       - name: Check store listing is in sync
         run: node tools/store-listing.mjs --check

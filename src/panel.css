@@ -444,7 +444,32 @@ main {
 }
 
 .notations > .families {
-  margin-top: 8px;
+  margin-top: 12px;
+}
+
+.quick-answers {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+}
+
+.quick-label {
+  margin: 0 0 4px;
+  color: var(--rose-2);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.quick-rows .row {
+  padding: 6px 0;
+}
+
+.quick-rows .value {
+  color: var(--text);
 }
 
 /* The answer over a checker: alpha shows as the checker coming through. */
@@ -858,7 +883,27 @@ pre.value {
 }
 
 pre.value {
+  max-width: 100%;
   margin: 0;
+  tab-size: 2;
+}
+
+.row[data-multiline="true"] {
+  align-items: start;
+}
+
+.row[data-multiline="true"] .copy {
+  grid-row: 1;
+}
+
+.row[data-multiline="true"] .value {
+  grid-column: 1 / -1;
+  margin-top: 5px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  line-height: 1.55;
 }
 
 .row .value {

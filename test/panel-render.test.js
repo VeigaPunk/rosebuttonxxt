@@ -70,10 +70,10 @@ if (import.meta.main) {
     assert.equal(familyBy(second, "numeric").open, false);
   });
 
-  test("the default folding state opens CSS sRGB when the caller passes no Set", () => {
+  test("all complete families start folded behind the most-used answers", () => {
     const document = makeDocument();
     const pixel = renderer.renderResult(PIXEL_RESULT, makePixelCore(), { document });
-    assert.equal(familyBy(pixel, "css-srgb").open, true);
+    assert.equal(familyBy(pixel, "css-srgb").open, false);
     assert.equal(familyBy(pixel, "css-wide").open, false);
   });
 }

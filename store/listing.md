@@ -20,18 +20,18 @@ Chrome and Edge read the short description from the package manifest `descriptio
 
 ## Full description (Chrome Web Store)
 
-Plain text, no HTML. Paste as-is. 3067 characters.
+Plain text, no HTML. Paste as-is. 3308 characters.
 
 ```text
 rosebutton — fonts & colors answers one question about the page in front of you. Turn the picker on, then click: if text is selected, you get the font that text actually uses; if nothing is selected, you get the color of the pixel you clicked. The report appears in the side panel, next to the page.
 
 TURN IT ON
 
-Click the toolbar button or press Alt+Shift+R. The side panel opens, the badge reads ON, and the picker is active for this tab only. Click the button again, press Esc in the page, or use the switch in the panel to turn it off. A cross-origin navigation or a restricted page turns it off and says how to turn it on again.
+Click the toolbar button or press Alt+Shift+R. The side panel opens, the badge reads ON, and the picker is active for this tab only. Click the button again, press Esc in the page, or use the switch in the panel to turn it off. Chromium keeps it on across same-origin navigations while the activeTab grant lasts. A cross-origin navigation or a restricted page turns it off and says how to turn it on again.
 
 FONT OF SELECTED TEXT
 
-Select a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.
+Select a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A generic result names the generic keyword rather than the platform font behind it, and an unloaded, unreadable or inconclusive font match remains unknown. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.
 
 COLOR OF A CLICKED PIXEL
 
@@ -52,18 +52,18 @@ Questions and bug reports are welcome in the project's issue tracker.
 
 ## Full description (Microsoft Edge Add-ons)
 
-Partner Center requires 250–10,000 characters. It also checks every URL it finds in this field and has refused submissions over them, so this version (3084 characters) contains no URL or domain.
+Partner Center requires 250–10,000 characters. It also checks every URL it finds in this field and has refused submissions over them, so this version (3325 characters) contains no URL or domain.
 
 ```text
 rosebutton — fonts & colors answers one question about the page in front of you. Turn the picker on, then click: if text is selected, you get the font that text actually uses; if nothing is selected, you get the color of the pixel you clicked. The report appears in the side panel, next to the page.
 
 TURN IT ON
 
-Click the toolbar button or press Alt+Shift+R. The side panel opens, the badge reads ON, and the picker is active for this tab only. Click the button again, press Esc in the page, or use the switch in the panel to turn it off. A cross-origin navigation or a restricted page turns it off and says how to turn it on again.
+Click the toolbar button or press Alt+Shift+R. The side panel opens, the badge reads ON, and the picker is active for this tab only. Click the button again, press Esc in the page, or use the switch in the panel to turn it off. Chromium keeps it on across same-origin navigations while the activeTab grant lasts. A cross-origin navigation or a restricted page turns it off and says how to turn it on again.
 
 FONT OF SELECTED TEXT
 
-Select a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.
+Select a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A generic result names the generic keyword rather than the platform font behind it, and an unloaded, unreadable or inconclusive font match remains unknown. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.
 
 COLOR OF A CLICKED PIXEL
 
@@ -84,18 +84,18 @@ Questions and bug reports are welcome in the project's issue tracker.
 
 ## Full description (Firefox AMO)
 
-Plain text; AMO renders its Markdown subset. 3181 characters.
+Plain text; AMO renders its Markdown subset. 3637 characters.
 
 ```text
-rosebutton — fonts & colors is a Firefox extension for inspecting the page you are reading. Turn the picker on, then click once: if text is selected, the sidebar reports the font that text actually uses; if nothing is selected, it reports the color of the pixel you clicked.
+rosebutton — fonts & colors is a Firefox extension for inspecting the page you are reading. Turn the picker on, then click once: if text is selected, the report describes the font that text actually uses; if nothing is selected, it reports the color of the pixel you clicked. The report appears in the desktop sidebar or the Android report tab.
 
 ON DESKTOP AND ANDROID
 
-On Firefox desktop the report opens in the sidebar. On Firefox for Android the same panel opens in a normal tab, because Android has no sidebar. On desktop, the toolbar button or Alt+Shift+R turns the picker on or off; on Android, use the extension's entry in the Extensions menu or the switch in the panel. Esc turns it off. A same-origin navigation keeps it on; a cross-origin navigation or a restricted page turns it off and says how to turn it back on.
+On Firefox desktop the report opens in the sidebar. On Firefox for Android the same panel opens in a normal tab, because Android has no sidebar and no commands API. On desktop, the toolbar button or Alt+Shift+R turns the picker on or off; on Android, use Extensions → rosebutton in the browser menu or the switch in the panel. There is no Android keyboard shortcut. Turning on stays on the page and its confirmation says on or off; a pick opens or raises the report tab, while turning off never raises it. Esc turns it off on desktop. Firefox ends the activeTab grant at every new document, so every navigation turns the picker off with a reason and instructions for turning it back on.
 
 FONT OF SELECTED TEXT
 
-Select a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.
+Select a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A generic result names the generic keyword rather than the platform font behind it, and an unloaded, unreadable or inconclusive font match remains unknown. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.
 
 COLOR OF A CLICKED PIXEL
 
@@ -130,12 +130,12 @@ rosebutton — fonts & colors has one purpose: with the picker on for the curren
 
 | Permission | Type | Stores | Justification |
 | --- | --- | --- | --- |
-| `activeTab` | API permission | chrome, edge, firefox | Granted only when you click the toolbar button or press the shortcut. It gives the extension temporary access to the current tab so the picker can be injected there, and it expires on a cross-origin navigation or when the tab closes. No host permission and no <all_urls> pattern is declared. |
-| `scripting` | API permission | chrome, edge, firefox | Injects the one classic picker script into the current tab when you turn the picker on, and re-injects it after same-origin navigations while the activeTab grant lasts. It never runs on a page where you did not turn the picker on, and it injects only the packaged file. |
-| `storage` | API permission | chrome, edge, firefox | Keeps session-only state in storage.session: which tabs currently have the picker on, and the last result shown in the panel. No local or synced storage is used. The last result can include the selected text or sampled color; session state disappears when the browser closes. |
+| `activeTab` | API permission | chrome, edge, firefox | Granted only when you click the toolbar button, choose the Extensions-menu entry, or press the shortcut. It gives temporary access to the current tab so the picker can be injected there. Chromium keeps the grant across same-origin navigations; Firefox ends it with every new document, so every Firefox navigation turns the picker off with a reason. Closing the tab or a cross-origin navigation also ends access. No host permission and no <all_urls> pattern is declared. |
+| `scripting` | API permission | chrome, edge, firefox | Injects the one classic picker script when you turn the picker on. Chromium re-injects it after same-origin navigations while the activeTab grant lasts; Firefox ends the grant with every new document, so the tab turns off with a reason there. It never runs on a page where you did not turn the picker on, and it injects only the packaged file. |
+| `storage` | API permission | chrome, edge, firefox | Keeps session-only state in storage.session: which tabs currently have the picker on, per-tab reason/origin and report-surface bookkeeping, and the last result shown in the panel. No local or synced storage is used. The last result can include the selected text or sampled color; session state disappears when the browser closes. |
 | `sidePanel` | API permission | chrome, edge | Hosts the font and color report beside the page in Chrome's side panel and Edge's side panel. It is the extension's only surface on those browsers. The Firefox build declares sidebar_action instead and does not contain this permission. |
 
-- No host_permissions key is declared. The picker reaches only a tab where you invoked the toolbar button or shortcut and the activeTab grant applies.
+- No host_permissions key is declared. The picker reaches only a tab where you invoked the toolbar button, the Extensions-menu action or the shortcut and the activeTab grant applies.
 - The Firefox build uses sidebar_action, a manifest key rather than a permission; the Firefox build does not contain sidePanel.
 - No permission is used for advertising, analytics, profiling or any purpose other than the single purpose above.
 
@@ -180,7 +180,7 @@ Statements for the forms:
 
 ## Images
 
-Capture the finished UI into `store/screenshots/` and the promo art into `store/promo/`. The packager copies only the files a store takes into its `images/` directory, under the exact filenames below. Missing files are reported separately as `[missing-media]`; nothing here is generated.
+The screenshots and promotional tiles are regenerated from real extension captures with `npm run screenshots`, into `store/screenshots/` and `store/promo/`. The packager copies only the files a store takes into its `images/` directory, under the exact filenames below. Missing files are reported separately as `[missing-media]`.
 
 | Role | Source | Pixels | Caption | Chrome | Edge | AMO |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -196,10 +196,14 @@ The two screenshots are the font report and the pixel report at 1280×800. Chrom
 ## Reviewer steps (about one minute, no account)
 
 1. Load or install the extension. No account, key or network access is needed.
-2. Open any normal web page and click the toolbar button (or press Alt+Shift+R). The panel opens and the badge reads ON.
-3. Select a sentence, then click once inside the selection. The panel shows the font report.
-4. Click empty space with nothing selected. The panel shows the clicked pixel's color in every notation.
-5. Press Esc or click the toolbar button again to turn the picker off.
+2. On Chrome, Edge or Firefox desktop, open a normal web page and click the toolbar button (or press Alt+Shift+R). The side panel or sidebar opens and the badge reads ON.
+3. Select a sentence, then click once inside that existing selection. The panel shows every font definition for the selected text.
+4. Clear the selection and click a pixel. The headline is its hex value and the complete families contain every color notation.
+5. Use a row's Copy button and paste it into a text editor; the copied text is exactly the displayed value, including multiline definitions.
+6. Activate another tab and then return. The panel asks for the foreground tab's state each time; its switch, status and reason follow that tab.
+7. On Chromium, a same-origin navigation keeps the picker on while the activeTab grant lasts. On Firefox every navigation turns it off with a reason. A cross-origin or restricted page turns it off on every browser.
+8. On Firefox for Android there is no keyboard shortcut. Choose Extensions → rosebutton from the browser menu: turning on stays on the page and shows a confirmation. A pick opens or raises the report tab; turning off does not.
+9. Press Esc on desktop, click the toolbar button again, or use the panel switch to turn the picker off. Every click is consumed while on, including one ending a selection-creating gesture.
 
 ## Version
 

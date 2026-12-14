@@ -31,6 +31,20 @@ export function createPanelApi(scope = globalThis) {
       return () => namespace.storage.onChanged.removeListener(changed);
     },
 
+    onFrontTabChanged(listener) {
+      const activated = () => listener();
+      const focused = (windowId) => {
+        // WINDOW_ID_NONE means that no browser window has focus, not that another tab is in front.
+        if (windowId !== (namespace.windows?.WINDOW_ID_NONE ?? -1)) listener();
+      };
+      namespace.tabs?.onActivated?.addListener(activated);
+      namespace.windows?.onFocusChanged?.addListener(focused);
+      return () => {
+        namespace.tabs?.onActivated?.removeListener(activated);
+        namespace.windows?.onFocusChanged?.removeListener(focused);
+      };
+    },
+
     async toggleShortcut() {
       if (typeof namespace.commands?.getAll !== "function") return "";
       const commands = await Promise.resolve(namespace.commands.getAll());

@@ -4,6 +4,24 @@ import { copyButton, documentFor, node, swatch } from "./dom.js";
 
 const GAMUT_NOTE = "Gamut-mapped rows show the nearest displayable color. Other out-of-gamut rows keep exact values outside the notation's usual range.";
 
+const FAMILY_ORDER = Object.freeze({
+  color: ["css-srgb", "css-wide", "numeric", "terminal", "platform", "derived"],
+  font: [
+    "css-shorthand", "css-longhands", "css-size", "css-weight", "css-line-height",
+    "css-letter-spacing", "css-block", "css-inline", "css-custom", "font-face",
+    "font-preload", "cssom", "font-face-api", "canvas", "svg", "legacy", "derived",
+  ],
+});
+
+const QUICK_ROWS = Object.freeze({
+  color: ["rgb", "hsl", "oklch"],
+  font: ["font-shorthand", "longhand-font-family", "size-px", "weight-number"],
+});
+
+function scopeKind(scope) {
+  return scope.startsWith("font-") ? "font" : "color";
+}
+
 function resultSection(document, kind, label) {
   return node(document, "section", {
     className: `result ${kind}-result`,
@@ -16,16 +34,20 @@ function eyebrow(document, text) {
     node(document, "span", { className: "eyebrow", text }));
 }
 
+function isBlockValue(text) {
+  return text.includes("\n") || text.length > 120;
+}
+
 function valueElement(document, text, extraClass = "") {
   const empty = text === "";
-  return node(document, text.includes("\n") ? "pre" : "code", {
+  return node(document, isBlockValue(text) ? "pre" : "code", {
     className: `value${empty ? " is-empty" : ""}${extraClass ? ` ${extraClass}` : ""}`,
     text: empty ? "Not applicable" : text,
     attributes: empty ? { "data-empty": "true" } : {},
   });
 }
 
-function valueRow(row, options) {
+function valueRow(row, options, idAttribute = "data-row-id") {
   const document = documentFor(options);
   const empty = row.text === "";
   const label = node(document, "span", { className: "row-label", text: row.label });
@@ -43,9 +65,10 @@ function valueRow(row, options) {
   const value = valueElement(document, row.text);
   const copy = copyButton(row.text, row.label, options);
   const attributes = {
-    "data-row-id": row.id,
+    [idAttribute]: row.id,
     "data-family-id": row.familyId,
     "data-empty": String(empty),
+    "data-multiline": String(isBlockValue(row.text)),
   };
   if (typeof row.inGamut === "boolean") attributes["data-in-gamut"] = String(row.inGamut);
   if (typeof row.mapped === "boolean") attributes["data-mapped"] = String(row.mapped);
@@ -54,10 +77,11 @@ function valueRow(row, options) {
   return item;
 }
 
-/** Group in registry order by the stable familyId, not by an untrusted display label. */
+/** Group by stable familyId, with common answers above the complete, initially folded set. */
 export function renderFamilies(rows, options = {}, scope = "color") {
   const document = documentFor(options);
-  const openFamilies = options.openFamilies ?? new Set(["css-srgb"]);
+  const openFamilies = options.openFamilies ?? new Set();
+  const kind = scopeKind(scope);
   const container = node(document, "div", {
     className: "notations",
     attributes: { "data-notations-for": scope },
@@ -98,8 +122,36 @@ export function renderFamilies(rows, options = {}, scope = "color") {
       text: GAMUT_NOTE,
     }));
   }
-  const list = node(document, "ul", { className: "families" });
-  for (const { details } of groups.values()) {
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const quickIds = [...QUICK_ROWS[kind]];
+  if (kind === "color") {
+    const opaque = byId.get("hex8")?.text === `${byId.get("hex6")?.text}ff`;
+    quickIds.unshift(opaque ? "hex6" : "hex8");
+  }
+  const quickRows = quickIds.map((id) => byId.get(id)).filter(Boolean);
+  if (quickRows.length > 0) {
+    const list = node(document, "ul", { className: "rows quick-rows" });
+    for (const row of quickRows) list.appendChild(valueRow(row, options, "data-quick-row-id"));
+    container.appendChild(node(document, "section", {
+      className: "quick-answers",
+      attributes: { "aria-label": "Most-used answers" },
+    }, node(document, "p", { className: "quick-label", text: "Most used" }), list));
+  }
+
+  const order = FAMILY_ORDER[kind];
+  const orderedGroups = [...groups.values()].sort((left, right) => {
+    const leftId = left.details.getAttribute("data-family-id");
+    const rightId = right.details.getAttribute("data-family-id");
+    const leftOrder = order.indexOf(leftId);
+    const rightOrder = order.indexOf(rightId);
+    return (leftOrder < 0 ? order.length : leftOrder) - (rightOrder < 0 ? order.length : rightOrder);
+  });
+  const list = node(document, "ul", {
+    className: "families",
+    attributes: { "aria-label": `All ${rows.length} ${kind === "font" ? "font definitions" : "color notations"}` },
+  });
+  for (const { details } of orderedGroups) {
     list.appendChild(node(document, "li", { className: "family-item" }, details));
   }
   container.appendChild(list);

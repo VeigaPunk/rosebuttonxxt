@@ -26,7 +26,8 @@ const switchWord = mount("[data-switch-word]");
 const statusLine = mount("[data-panel-status]");
 const announcer = mount("[data-announce]");
 const shortcutHelp = mount("[data-shortcut-help]");
-const openFamilies = new Set(["css-srgb"]);
+// The most-used rows have their own compact section; every complete family starts folded.
+const openFamilies = new Set();
 
 let state = { on: false, tabId: null, surface: "tab", reason: "Reading the picker state…" };
 let lastResult = null;
@@ -147,6 +148,12 @@ api.onSessionChanged((changes) => {
     announceResult();
   }
   if (Object.hasOwn(changes, KEY.STATE)) void refreshState();
+});
+
+// A side panel/sidebar survives a tab switch. Storage events describe picker writes, but not
+// an ordinary activation or focus change, so ask the background which tab is now in front.
+api.onFrontTabChanged(() => {
+  void refreshState();
 });
 
 void refreshState();

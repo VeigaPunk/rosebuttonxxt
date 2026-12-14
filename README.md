@@ -4,13 +4,15 @@ rosebutton is a Manifest V3 browser extension for Chrome, Microsoft Edge and Fir
 
 The extension is **fully offline**: it makes no network request, declares no host permissions, loads no remote code, and contains no analytics or telemetry. Its fonts and every other asset ship inside the package.
 
+![A real pixel pick beside the rosebutton side panel](store/screenshots/pixel-1280x800.png)
+
 ## What it reports
 
 - **Text is selected** → a font report for that selection. Each distinct font in the selection is a run, the one with the most characters first. A run has the rendered family and how it was determined (a loaded `@font-face`, a local font, a generic keyword, or explicitly unknown), the computed font properties (family stack, size, weight, style, stretch, the variant longhands, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, text transform, color) and the `@font-face` data for the rendered family. The panel then writes the font in every way a browser lets a font be defined: CSS longhands, the `font` shorthand, size in every unit, weight as a number, keyword or name, a full declaration block, an inline `style` attribute, custom properties, `@font-face` and `local()`, `<link rel="preload">`, the CSSOM, the `FontFace` / `document.fonts` API, canvas `ctx.font`, SVG presentation attributes, the legacy `<font>` element, and derived facts such as the rendered family, the generic and the fallback position.
 - **Nothing is selected** → a pixel report: the clicked pixel as 8-bit sRGB, as composited by the browser, with the click point, the sampled screenshot pixel and the scale between them, written in every notation of the rosebutton color core.
 - One small confirmation appears near the click, in a closed shadow root that page CSS cannot reach: the hex value for a pixel, or the family name for a font.
 
-A drag is left alone — that is how you select text. A click with a selection that existed **before** the gesture reports the font of that selection and leaves the selection in place. Any other click reports the clicked pixel. The click itself is consumed, so it does not navigate and no page handler runs. `Esc` turns the picker off.
+A drag is left alone so that you can select text. A click with a selection that existed **before** the gesture reports the font of that selection and leaves the selection in place. Any other click reports the clicked pixel. Every `click` is consumed while the picker is on, including the click that ends a selection-creating drag or double click: that gesture keeps its new selection and is not reported, but a link under it is not followed and no page click handler runs. `Esc` turns the picker off.
 
 ## Surfaces
 
@@ -25,18 +27,19 @@ All four show the same panel page, `src/panel.html`.
 
 ## Turning it on and off
 
-- The toolbar button, or the `toggle-picker` command (`Alt+Shift+R` by default), opens the surface and turns the picker **on for the current tab**. Using it again on a tab that is on turns it off. The panel has the same switch.
+- On Chrome, Edge and Firefox desktop, the toolbar button or the `toggle-picker` command (`Alt+Shift+R` by default) opens the surface and turns the picker **on for the current tab**. Using it again on a tab that is on turns it off. The panel has the same switch. On Firefox for Android, **Extensions → rosebutton** turns it on without opening the report tab; see the Android notes below.
 - On is per tab, and the badge reads `ON` on tabs that are on.
-- After a same-origin navigation the background re-injects the picker while the `activeTab` grant lasts. When injection is refused — a cross-origin navigation, a restricted page — the tab goes off and the panel says how to turn it on again.
+- Chromium keeps the picker on across same-origin navigations while the `activeTab` grant lasts, and the background re-injects it. A cross-origin navigation or restricted page turns it off with a reason. Firefox ends the grant at every new document, so **every Firefox navigation turns the picker off** and the panel explains how to turn it on again.
+- The panel follows the tab in front. Activating another tab or focusing the window again makes it ask for that tab's state; the switch, status line and reason do not describe the previously active tab.
 - While on, the picker works in the top frame and in every frame the grant reaches.
 
 ## Limits
 
 - **Selection walk:** at most 200 text nodes, 20,000 characters and 8 runs; hidden text is skipped. The report says when a selection exceeded the caps. The quoted text is at most 120 characters, each run's sample at most 60.
-- **Rendered family:** determined without privileged APIs — a loaded `@font-face` whose family matches a stack entry and whose unicode range covers the text, else a local font detected by measurement against two generic baselines, else the generic keyword. When it cannot be known the report says so; it never guesses.
+- **Rendered family:** determined without privileged APIs — a loaded `@font-face` whose family matches a stack entry and whose unicode range covers the text, else a local font detected by measurement against two generic baselines, else the generic keyword. A generic result names the keyword, not the platform font behind it. An unloaded or unreadable face and an inconclusive local-font measurement remain unknown. The report says what cannot be determined and never guesses.
 - **Pixel:** one pixel of what the browser composited, as 8-bit sRGB.
 - **Where it runs:** only on a tab where you turned it on, and only where the browser lets an extension inject a script. Restricted pages turn it off with an explanation.
-- **Firefox for Android:** no sidebar and no extension keyboard shortcuts ([browser-compat-data](https://github.com/mdn/browser-compat-data/blob/main/webextensions/manifest/commands.json) records `commands` and `sidebar_action` as unsupported there), so the report opens in a tab and the toolbar button or the panel switch turns the picker on.
+- **Firefox for Android:** no sidebar and no `commands` API, so there is no extension keyboard shortcut. Use **Extensions → rosebutton** in the browser menu (or the panel switch) to turn the picker on. Turning on stays on the page; the page confirmation says on or off. A pick opens the report tab or raises the existing one. Turning off never opens or raises it.
 - **Browser versions:** Chrome and Edge 116 or newer (`minimum_chrome_version`), Firefox 140 or newer, Firefox for Android 142 or newer. The Firefox floors are the first versions that support the `data_collection_permissions` declaration AMO requires.
 - **Store limits** for names, descriptions, images and packages are in [`store/REQUIREMENTS.md`](store/REQUIREMENTS.md), each with its source.
 
@@ -82,7 +85,7 @@ node tools/build.mjs --target firefox-android
 web-ext run --target=firefox-android --source-dir=dist/firefox-android --adb-device <serial>
 ```
 
-`--target firefox-android` writes only the unpacked `dist/firefox-android/` tree: the Firefox manifest without `sidebar_action` and `commands`. It is never zipped and never submitted; AMO receives `dist/firefox.zip` for both applications.
+`--target firefox-android` writes only the unpacked `dist/firefox-android/` tree: the Firefox manifest without `sidebar_action` and `commands`. It is never zipped and never submitted; AMO receives `dist/firefox.zip` for both applications. The shared AMO manifest keeps those two desktop keys; on Fenix 162 they produce manifest **warnings, not install errors**, because Android supports neither key.
 
 To keep it installed, the file must be signed:
 
@@ -99,9 +102,9 @@ To keep it installed, the file must be signed:
 ## Privacy
 
 - The extension collects nothing and transmits nothing. There is no analytics, telemetry, account, host permission or remote code.
-- It stores two values, both in `storage.session`: `rbx:last` (the last report) and `rbx:state` (the ids of the tabs where the picker is on).
+- It stores two values, both in `storage.session`: `rbx:last` (the last report) and `rbx:state` (the on-tab ids plus per-tab reason/origin and report-surface bookkeeping).
 - It reads a page only while the picker is on for that tab: the selection and the font data of the selected text, or one capture of the visible tab from which a single pixel is kept.
-- Permissions are `activeTab`, `scripting`, `storage` and `sidePanel`. `activeTab` is the only page access and is granted by your click on the toolbar button or the command. The Firefox build has no `sidePanel`; its sidebar is a manifest key, not a permission.
+- Permissions are `activeTab`, `scripting`, `storage` and `sidePanel`. `activeTab` is the only page access and is granted by your toolbar action, Extensions-menu action or command. The Firefox build has no `sidePanel`; its sidebar is a manifest key, not a permission.
 - The extension pages declare `connect-src 'none'`.
 
 [PRIVACY.md](PRIVACY.md) is the full policy.
@@ -118,18 +121,20 @@ The extension is plain ES modules: no bundler, no runtime dependencies and no de
 | `npm run release` | Builds, writes the per-store submission bundles, verifies that a second build is byte-identical, validates everything, and writes `dist/release.json` and `dist/SHA256SUMS`. |
 | `npm run validate` | Validates the packages and submission bundles already in `dist/`. |
 | `npm run listing` | Regenerates `store/listing.md` from `store/listing.json`. |
+| `npm run e2e` | Runs the real-extension Chromium and Firefox flows: all 43 pixel rows, all 70 font rows, text color, clipboard, bundled fonts, tab state and offline/CSP checks. |
+| `npm run screenshots` | Recaptures every store screenshot and promotional tile from the real extension and the offline demo page. |
 | `node tools/store-listing.mjs --check` | Read-only check that `store/listing.md` matches `store/listing.json`. |
 | `npm run publish -- --store all` | Prints the store publishing plan without sending anything (dry run). |
 | `npm run publish -- --store chrome --no-dry-run` | Performs a real upload for one store. |
 
-Until the store screenshots and promotional tiles are captured, package and validate with:
+The store screenshots and promotional tiles are committed and are regenerated from real extension captures with `npm run screenshots`. Strict packaging needs no waiver:
 
 ```sh
-npm run release -- --allow-missing-media
-npm run validate -- --allow-missing-media
+npm run release
+npm run validate
 ```
 
-Missing store media is its own failure class, `[missing-media]`. The flag turns that class, and nothing else, into warnings: a wrong-sized or unreadable image, and every package, manifest and listing check, still fail.
+Missing store media is its own failure class, `[missing-media]`. The optional `--allow-missing-media` development flag turns only that class into warnings; a wrong-sized or unreadable image, and every package, manifest and listing check, still fail. Release CI does not use the flag.
 
 ### Repository root override
 
@@ -250,7 +255,7 @@ An upload does not publish by itself: Chrome needs the `:publish` call, Edge the
 
 ### GitHub workflows
 
-- `.github/workflows/release.yml` runs on a push to `main`, a `v*` tag, a pull request, or manually. It runs the syntax check and the tests, packages and validates, and uploads the ZIPs, `release.json`, `SHA256SUMS` and the submission bundles as artifacts. It contacts no store. It passes `--allow-missing-media` until the store media exists.
+- `.github/workflows/release.yml` runs on a push to `main`, a `v*` tag, a pull request, or manually. It runs the syntax check and the tests, strictly packages and validates with the committed store media, and uploads the ZIPs, `release.json`, `SHA256SUMS` and the submission bundles as artifacts. It contacts no store.
 - `.github/workflows/publish.yml` is **manual only** (`workflow_dispatch`); it never runs on a push. The default is a dry run. A live run needs `dry_run=false`, `live=true` and the exact confirmation phrase `publish rosebuttonxxt`; it packages with the strict validator, so the store media must exist. Each store's secrets reach only that store's step.
 
 ## Project layout
