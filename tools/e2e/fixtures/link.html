@@ -11,11 +11,23 @@
   /* No text: a double click here cannot select a word. */
   #boxlink { position: absolute; left: 300px; top: 80px; display: block; width: 60px; height: 60px;
              background: rgb(10 120 200); }
+  /* Left-aligned text gives selection gestures a deterministic first glyph. */
+  #selectlink { position: absolute; left: 40px; top: 200px; display: block; width: 300px; height: 60px;
+                background: rgb(102 51 153); color: rgb(255 255 255); font: 20px/60px sans-serif;
+                text-align: left; text-decoration: none; -webkit-user-select: text; user-select: text; }
 </style>
 </head>
-<body><a id="link" href="/navigated.html">Click this link</a><a id="boxlink" href="/navigated.html" aria-label="Empty link"></a>
+<body><a id="link" href="/navigated.html">Click this link</a><a id="boxlink" href="/navigated.html" aria-label="Empty link"></a><a id="selectlink" href="/navigated.html" draggable="false">Select this linked text</a>
 <script>
   window.linkClicks = 0;
+  window.mouseDetails = [];
+  window.selectionTrail = [];
+  document.addEventListener("mousedown", (event) => { window.mouseDetails.push(event.detail); });
+  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick"]) {
+    document.addEventListener(type, (event) => {
+      window.selectionTrail.push({ type, detail: event.detail, selection: getSelection().toString(), prevented: event.defaultPrevented });
+    }, true);
+  }
   for (const link of document.querySelectorAll("a")) {
     for (const type of ["click", "dblclick"]) link.addEventListener(type, () => { window.linkClicks += 1; });
   }

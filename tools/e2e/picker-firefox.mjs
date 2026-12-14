@@ -27,9 +27,11 @@
 //   fixed-PNG image quadrants, hard-stop gradient endpoint/boundary pixels, same-origin iframes
 //   (plain, with border and padding, rotated -> ErrorResult); the confirmation shows the
 //   primary value and is never in the sampled screenshot; preselected text: declared stack,
-//   rendered web-font family/method/face, generic stack, and the selection surviving the click;
-//   selections in <input>, <textarea> and a shadow root; drag selects text without touching
-//   rbx:last; a link click and double click do not navigate and no page click handler runs;
+//   rendered web-font family/method/face, generic and measured-local stacks, a failed face
+//   never becoming local, and the selection surviving the click; a same-origin frame added
+//   after enable picks without another grant; selections in <input>, <textarea> and a shadow
+//   root; drag selects text without touching rbx:last; link clicks, selection drags and word
+//   double clicks do not navigate and no page click handler runs;
 //   hostile `* { all: unset !important }` + strict CSP keeps the closed-shadow confirmation;
 //   a new same-origin document (Firefox ends the activeTab grant with every document) turns the
 //   tab off with a reason; a terminated event page keeps the state; Esc turns the tab off and a
@@ -41,8 +43,9 @@
 // (the screen must hold the 2480×1800 window the DPR2 suite uses)
 //
 // A second mode, RBX_FIREFOX_SURFACE=tab, builds the Firefox for Android shape of the extension
-// (no sidebar_action, so the surface is a normal tab) and drives that routing on desktop
-// Firefox: the panel tab opens on turn-on, is reused, and speaks for the tab the toolbar acted on.
+// (no sidebar_action or commands, so the surface is a normal tab) and drives that routing on
+// desktop Firefox: toggles stay on the page, a pick opens or raises the panel tab, and the
+// panel speaks for the tab the toolbar acted on.
 //
 // Optional environment:
 //   FIREFOX_BIN, GECKODRIVER, RBX_FIREFOX_SCRATCH (default /fast/scratch/rosebuttonxxt-picker/firefox),
@@ -107,6 +110,8 @@ const QUAD = {
 const RED = [255, 0, 0];
 const BLUE = [0, 0, 255];
 const FIXTURE_FONT_FAMILY = "RoseFixture Sans";
+const LOCAL_FONT_FAMILY = "DejaVu Sans";
+const FAILED_FONT_FAMILY = "Rose Failed Local";
 const HOSTILE_CSP = "default-src 'self'; style-src 'self'; img-src 'none'; script-src 'none'; font-src 'none'; connect-src 'none'";
 
 const results = [];
@@ -581,8 +586,12 @@ function assembleExtension() {
   } else {
     manifest.sidebar_action.default_icon = { 16: icon16, 32: icon32, 48: icon48 };
   }
-  // Firefox for Android has no sidebar: without the key the facade finds no sidebarAction.
-  if (SURFACE === "tab") delete manifest.sidebar_action;
+  // Firefox for Android has no sidebar or commands API.
+  if (SURFACE === "tab") {
+    delete manifest.sidebar_action;
+    delete manifest.commands;
+    manifest.browser_specific_settings.gecko_android = { strict_min_version: "142.0" };
+  }
   writeFileSync(path.join(DIST, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
   rmSync(XPI, { force: true });
@@ -1044,7 +1053,10 @@ try {
 
   function clickActions(x, y, count = 1) {
     const actions = [{ type: "pointerMove", duration: 0, origin: "viewport", x: Math.round(x), y: Math.round(y) }];
-    for (let index = 0; index < count; index += 1) actions.push({ type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 });
+    for (let index = 0; index < count; index += 1) {
+      actions.push({ type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 });
+      if (index + 1 < count) actions.push({ type: "pause", duration: 80 });
+    }
     return [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions }];
   }
 
@@ -1271,6 +1283,19 @@ try {
     } catch (error) {
       check(`${label} rotated iframe: a click was reported`, false, error.message);
     }
+    if (full) {
+      await driver.execute(`
+        const frame = document.createElement("iframe");
+        frame.id = "late";
+        frame.title = "same-origin frame added after enable";
+        frame.src = "/inner.html";
+        frame.style.cssText = "position:absolute;left:650px;top:300px;width:200px;height:220px;border:0";
+        document.body.appendChild(frame);
+        return true;
+      `);
+      await until(() => driver.execute("return document.getElementById('late')?.contentDocument?.readyState === 'complete'"), { label: "the late same-origin iframe to load" });
+      await samplePixel(`${label} same-origin iframe added after enable`, 750, 400, INNER_BLOCK, scale);
+    }
   }
 
   async function confirmationSuite() {
@@ -1348,6 +1373,20 @@ try {
       check("#generic: rendered is the generic keyword serif", genericRun.rendered?.method === "generic" && genericRun.rendered.generic === "serif" && genericRun.rendered.family === "serif", JSON.stringify(genericRun.rendered));
       check("#generic: a generic match lists no faces", (genericRun.faces ?? []).length === 0, JSON.stringify(genericRun.faces));
     }
+
+    const families = execFileSync("fc-list", [":", "family"], { encoding: "utf8" });
+    check("fc-list confirms the local-font fixture family is installed", families.split("\n").some((line) => line.split(",").includes(LOCAL_FONT_FAMILY)), LOCAL_FONT_FAMILY);
+    const local = await pickFont("#local").catch((error) => check("#local: a font pick was reported", false, error.message) && null);
+    const localRun = assertFontReport("#local", local);
+    if (localRun) check("#local: measurement finds the installed family", localRun.rendered?.family === LOCAL_FONT_FAMILY && localRun.rendered?.method === "local", JSON.stringify(localRun.rendered));
+    const fallback = await pickFont("#fallback").catch((error) => check("#fallback: a font pick was reported", false, error.message) && null);
+    const fallbackRun = assertFontReport("#fallback", fallback);
+    if (fallbackRun) check("#fallback: a missing first family is skipped by measurement", fallbackRun.rendered?.family === LOCAL_FONT_FAMILY && fallbackRun.rendered?.method === "local", JSON.stringify(fallbackRun.rendered));
+    const failedStatus = await driver.execute(`return Array.from(document.fonts).find(function (face) { return face.family.replace(/["']/g, "") === ${JSON.stringify(FAILED_FONT_FAMILY)}; })?.status`);
+    check("#failed: the page-declared local() face failed to load", failedStatus === "error", String(failedStatus));
+    const failed = await pickFont("#failed").catch((error) => check("#failed: a font pick was reported", false, error.message) && null);
+    const failedRun = assertFontReport("#failed", failed);
+    if (failedRun) check("#failed: a failed @font-face is not reported as local", failedRun.rendered?.method === "generic" && failedRun.rendered?.generic === "serif" && failedRun.rendered?.family !== FAILED_FONT_FAMILY, JSON.stringify(failedRun.rendered));
   }
 
   async function fieldsSuite() {
@@ -1431,6 +1470,48 @@ try {
     } catch (error) {
       check("the link click was consumed and reported", false, error.message);
     }
+
+    const textRect = await driver.execute(`
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("selectlink").firstChild);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, cy: rect.top + rect.height / 2 };
+    `);
+    const dragged = await reportsNothing(() => pointerDrag(
+      { x: textRect.left + 5, y: textRect.cy },
+      { x: textRect.left + Math.min(140, textRect.width - 2), y: textRect.cy },
+    ));
+    check("a selection drag inside a link reports nothing", dragged.quiet, JSON.stringify(dragged.after).slice(0, 300));
+    check("the link drag keeps its selection", (await selectionText()).length > 0, JSON.stringify(await selectionText()));
+    check("the click ending the link drag does not navigate", (await driver.execute("return location.pathname")) === "/link.html");
+    check("the first link click and selection drag ran no page handlers", (await pageClicks()) === 0 && (await driver.execute("return window.linkClicks")) === 0, JSON.stringify([await pageClicks(), await driver.execute("return window.linkClicks")]));
+    await driver.execute("getSelection().removeAllRanges(); return true;");
+    await navigate(`${originA.url}/link.html`);
+    await installPageHelpers();
+    await restartPicker();
+
+    const word = await driver.execute(`
+      const text = document.getElementById("selectlink").firstChild;
+      const range = document.createRange();
+      range.setStart(text, 0); range.setEnd(text, 6);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    `);
+    const wordRgb = decodePng(await driver.screenshot()).at(Math.round(word.x), Math.round(word.y));
+    let firstOfDouble = null;
+    try {
+      firstOfDouble = await pick(word.x, word.y, { label: "double click selecting a word in a link", count: 2 });
+      expectPixel(firstOfDouble, wordRgb, word, 1, "first click selecting a word in a link");
+    } catch (error) {
+      check("the first click of the word double click was consumed and reported", false, error.message);
+    }
+    await sleep(500);
+    check("the selection-creating second click writes no second result", firstOfDouble && (await readStore()).last?.at === firstOfDouble.at, JSON.stringify((await readStore()).last).slice(0, 300));
+    check("the double click keeps the selected word", (await selectionText()) === "Select", JSON.stringify(await selectionText()));
+    check("the word double click had native click counts one and two", JSON.stringify(await driver.execute("return window.mouseDetails.slice(-2)")) === "[1,2]", JSON.stringify(await driver.execute("return window.mouseDetails")));
+    check("the second click of the word double click does not navigate", (await driver.execute("return location.pathname")) === "/link.html");
+    await driver.execute("getSelection().removeAllRanges(); return true;");
+
     try {
       const result = await pick(330, 110, { label: "double click on the empty link", count: 2 });
       expectPixel(result, INNER_BLOCK, { x: 330, y: 110 }, 1, "empty link box (double click)");
@@ -1439,7 +1520,7 @@ try {
     }
     await sleep(400);
     const pathname = await driver.execute("return location.pathname");
-    check("the link click and double click did not navigate", pathname === "/link.html", pathname);
+    check("the link click, selection drag and double clicks did not navigate", pathname === "/link.html", pathname);
     check("no page click or dblclick handler ran", (await pageClicks()) === 0 && (await driver.execute("return window.linkClicks")) === 0, JSON.stringify([await pageClicks(), await driver.execute("return window.linkClicks")]));
   }
 
@@ -1447,6 +1528,7 @@ try {
     await navigate(`${originA.url}/hostile.html`);
     await installPageHelpers();
     await restartPicker();
+    await until(async () => (await confirmation()) === null, { timeout: 4_000, label: "the enable confirmation to leave before the pixel-diff baseline" });
     const styles = await driver.execute(`
       const block = document.querySelector("#block");
       const probe = document.querySelector("#probe");
@@ -1816,24 +1898,36 @@ try {
     const tabs = () => driver.executeChrome("return { count: gBrowser.tabs.length, selected: gBrowser.selectedBrowser.currentURI.spec };");
     const webUrl = await driver.execute("return location.href");
     const storedOn = (expected) => until(async () => (((await readStore()).tabsState?.tabs ?? {})[String(webTabId)] === true) === expected ? true : null, { label: `rbx:state to mark the web tab ${expected ? "on" : "off"}` });
+    const onConfirmation = async (expected) => {
+      const shown = await waitConfirmation(`the tab surface turning ${expected}`);
+      check(`tab surface: the page confirmation says ${expected}`, shown?.text === `Rosebutton ${expected}` && shown.mode === "closed", JSON.stringify(shown));
+    };
     check("tab surface: one tab before the first toolbar click", (await tabs()).count === 1, JSON.stringify(await tabs()));
 
     await clickToolbar();
+    const firstOn = await until(async () => {
+      const state = (await readStore()).tabsState;
+      const keys = Object.keys(state?.tabs ?? {});
+      return keys.length === 1 ? { state, keys } : null;
+    }, { label: "the web tab to turn on without opening a panel" });
+    webTabId = Number(firstOn.keys[0]);
+    const afterFirstOn = await tabs();
+    check("tab surface: turning on opens no tab and leaves the page in front", afterFirstOn.count === 1 && afterFirstOn.selected === webUrl && Number.isInteger(webTabId), JSON.stringify({ tabs: afterFirstOn, state: firstOn.state }));
+    await onConfirmation("on");
+
+    await samplePixel("tab surface: first pick on the web tab", 180, 180, RP, 1);
     const handles = await until(async () => {
       const all = await driver.windowHandles();
       return all.length === 2 ? all : null;
-    }, { label: "the panel tab to open" });
+    }, { label: "the first pick to open the panel tab" });
     panelHandle = handles.find((handle) => handle !== webHandle);
     const opened = await until(async () => {
       const info = await tabs();
-      return info.selected === panelUrl ? info : null;
-    }, { label: "the panel tab to come to the front" }).catch(() => tabs());
-    check("tab surface: turning on opened the panel page in a tab and brought it to the front", opened.count === 2 && opened.selected === panelUrl, JSON.stringify(opened));
-    const on = await waitState((value) => value.state?.on === true, "the picker to turn on");
-    const keys = Object.keys(on.tabsState?.tabs ?? {});
-    webTabId = keys.length === 1 ? Number(keys[0]) : null;
-    check("tab surface: the panel tab's State is about the web tab, surface tab", on.state.surface === "tab" && Number.isInteger(webTabId) && on.state.tabId === webTabId && !("reason" in on.state), JSON.stringify({ state: on.state, tabsState: on.tabsState }));
-    await samplePixel("tab surface: pick on the web tab", 180, 180, RP, 1);
+      return info.count === 2 && info.selected === panelUrl ? info : null;
+    }, { label: "the first pick to raise the panel tab" }).catch(() => tabs());
+    check("tab surface: the first pick opens the panel and brings it to the front", opened.count === 2 && opened.selected === panelUrl, JSON.stringify(opened));
+    const on = await waitState((value) => value.state?.on === true, "the panel to report the web tab on");
+    check("tab surface: the panel tab's State is about the web tab, surface tab", on.state.surface === "tab" && on.state.tabId === webTabId && !("reason" in on.state), JSON.stringify({ state: on.state, tabsState: on.tabsState }));
     const shown = await until(async () => (/#663399/i.test(await inPanel("return document.body.innerText")) ? true : null), { timeout: 5_000, label: "the panel tab to show the hex" }).catch(() => false);
     check("tab surface: the panel tab shows the picked hex", shown === true);
 
@@ -1841,22 +1935,36 @@ try {
     await storedOn(false);
     const afterOff = await tabs();
     check("tab surface: turning off opens no tab and leaves the page in front", afterOff.count === 2 && afterOff.selected === webUrl, JSON.stringify(afterOff));
+    await onConfirmation("off");
     const off = await getState();
     check("tab surface: the panel tab reports the web tab off", off?.on === false && off.tabId === webTabId && !("reason" in off), JSON.stringify(off));
 
     await clickToolbar();
     await storedOn(true);
+    const afterSecondOn = await tabs();
+    check("tab surface: turning on again does not raise the existing panel", afterSecondOn.count === 2 && afterSecondOn.selected === webUrl, JSON.stringify(afterSecondOn));
+    await onConfirmation("on");
+    await samplePixel("tab surface: second pick on the web tab", 90, 180, PAGE_BG, 1);
     const reused = await until(async () => {
       const info = await tabs();
-      return info.selected === panelUrl ? info : null;
-    }, { label: "the panel tab to come to the front again" }).catch(() => tabs());
-    check("tab surface: turning on again reuses the panel tab instead of opening another", reused.count === 2 && reused.selected === panelUrl, JSON.stringify(reused));
+      return info.count === 2 && info.selected === panelUrl ? info : null;
+    }, { label: "the second pick to raise the existing panel" }).catch(() => tabs());
+    check("tab surface: the second pick raises and reuses the existing panel", reused.count === 2 && reused.selected === panelUrl, JSON.stringify(reused));
 
     const switchedOff = await setOn(false);
     check("tab surface: the panel tab's switch turns the web tab off", switchedOff?.on === false && switchedOff.tabId === webTabId, JSON.stringify(switchedOff));
+    check("tab surface: the panel switch off leaves the page in front", (await tabs()).selected === webUrl, JSON.stringify(await tabs()));
+    await onConfirmation("off");
     const switchedOn = await setOn(true);
     check("tab surface: the panel tab's switch turns the web tab on again", switchedOn?.on === true && switchedOn.tabId === webTabId, JSON.stringify(switchedOn));
-    await samplePixel("tab surface: pick after the panel tab's switch", 90, 180, PAGE_BG, 1);
+    check("tab surface: the panel switch on leaves the page in front", (await tabs()).selected === webUrl, JSON.stringify(await tabs()));
+    await onConfirmation("on");
+    await samplePixel("tab surface: pick after the panel tab's switch", 180, 180, RP, 1);
+    const raisedAgain = await until(async () => {
+      const info = await tabs();
+      return info.count === 2 && info.selected === panelUrl ? info : null;
+    }, { label: "the pick after the switch to raise the panel" }).catch(() => tabs());
+    check("tab surface: the pick after the switch raises the panel again", raisedAgain.count === 2 && raisedAgain.selected === panelUrl, JSON.stringify(raisedAgain));
 
     await navigate(`${originB.url}/navigated.html`);
     const navigated = await waitState((value) => value.state?.on === false, "the picker to turn off after cross-origin navigation", 15_000);
