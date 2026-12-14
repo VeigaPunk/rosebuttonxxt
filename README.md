@@ -45,7 +45,7 @@ All four show the same panel page, `src/panel.html`.
 
 ## Install (sideload)
 
-No store listing exists yet; 0.1.0 is the first version. Build the packages and load them yourself. Node.js 24 or newer is required for the tools.
+No store listing is live yet. Version 0.1.0 is in review at Microsoft Edge Add-ons and awaiting review at Firefox Add-ons (<https://addons.mozilla.org/firefox/addon/rosebutton-fonts-colors/> once approved); the Chrome Web Store item is a draft. [`store/SUBMISSIONS.md`](store/SUBMISSIONS.md) records what each store received. Until then, build the packages and load them yourself. Node.js 24 or newer is required for the tools.
 
 ```sh
 npm run build
