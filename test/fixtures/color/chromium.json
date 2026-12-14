@@ -1,0 +1,115 @@
+{
+  "generator": "src/color/fixtures/generate.mjs",
+  "browser": "Chromium 155.0.8059.84 Arch Linux",
+  "source": "#663399",
+  "values": {
+    "lab": {
+      "expression": "lab(from #663399 l a b)",
+      "computed": "lab(32.3916 38.433 -47.6928)",
+      "channels": [
+        32.3916,
+        38.433,
+        -47.6928
+      ]
+    },
+    "lch": {
+      "expression": "lch(from #663399 l c h)",
+      "computed": "lch(32.3916 61.2511 308.863)",
+      "channels": [
+        32.3916,
+        61.2511,
+        308.863
+      ]
+    },
+    "oklab": {
+      "expression": "oklab(from #663399 l a b)",
+      "computed": "oklab(0.440263 0.0881959 -0.133852)",
+      "channels": [
+        0.440263,
+        0.0881959,
+        -0.133852
+      ]
+    },
+    "oklch": {
+      "expression": "oklch(from #663399 l c h)",
+      "computed": "oklch(0.440263 0.160296 303.381)",
+      "channels": [
+        0.440263,
+        0.160296,
+        303.381
+      ]
+    },
+    "color-srgb": {
+      "expression": "color(from #663399 srgb r g b)",
+      "computed": "color(srgb 0.4 0.2 0.6)",
+      "channels": [
+        0.4,
+        0.2,
+        0.6
+      ]
+    },
+    "color-srgb-linear": {
+      "expression": "color(from #663399 srgb-linear r g b)",
+      "computed": "color(srgb-linear 0.132868 0.0331047 0.318547)",
+      "channels": [
+        0.132868,
+        0.0331047,
+        0.318547
+      ]
+    },
+    "color-display-p3": {
+      "expression": "color(from #663399 display-p3 r g b)",
+      "computed": "color(display-p3 0.373692 0.21031 0.579077)",
+      "channels": [
+        0.373692,
+        0.21031,
+        0.579077
+      ]
+    },
+    "color-a98-rgb": {
+      "expression": "color(from #663399 a98-rgb r g b)",
+      "computed": "color(a98-rgb 0.358142 0.212392 0.58452)",
+      "channels": [
+        0.358142,
+        0.212392,
+        0.58452
+      ]
+    },
+    "color-prophoto-rgb": {
+      "expression": "color(from #663399 prophoto-rgb r g b)",
+      "computed": "color(prophoto-rgb 0.316434 0.191317 0.494769)",
+      "channels": [
+        0.316434,
+        0.191317,
+        0.494769
+      ]
+    },
+    "color-rec2020": {
+      "expression": "color(from #663399 rec2020 r g b)",
+      "computed": "color(rec2020 0.304606 0.16815 0.530823)",
+      "channels": [
+        0.304606,
+        0.16815,
+        0.530823
+      ]
+    },
+    "color-xyz-d50": {
+      "expression": "color(from #663399 xyz-d50 x y z)",
+      "computed": "color(xyz-d50 0.116263 0.0726 0.232536)",
+      "channels": [
+        0.116263,
+        0.0726,
+        0.232536
+      ]
+    },
+    "color-xyz-d65": {
+      "expression": "color(from #663399 xyz-d65 x y z)",
+      "computed": "color(xyz-d65 0.12412 0.0749198 0.30926)",
+      "channels": [
+        0.12412,
+        0.0749198,
+        0.30926
+      ]
+    }
+  }
+}
