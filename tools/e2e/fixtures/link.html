@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rosebutton link fixture</title>
+<style>
+  html, body { margin: 0; padding: 0; background: rgb(255 255 255); }
+  #link { position: absolute; left: 40px; top: 80px; display: block; width: 220px; height: 60px;
+          background: rgb(102 51 153); color: rgb(255 255 255); font: 20px/60px sans-serif;
+          text-align: center; text-decoration: none; }
+  /* No text: a double click here cannot select a word. */
+  #boxlink { position: absolute; left: 300px; top: 80px; display: block; width: 60px; height: 60px;
+             background: rgb(10 120 200); }
+</style>
+</head>
+<body><a id="link" href="/navigated.html">Click this link</a><a id="boxlink" href="/navigated.html" aria-label="Empty link"></a>
+<script>
+  window.linkClicks = 0;
+  for (const link of document.querySelectorAll("a")) {
+    for (const type of ["click", "dblclick"]) link.addEventListener(type, () => { window.linkClicks += 1; });
+  }
+</script>
+</body>
+</html>

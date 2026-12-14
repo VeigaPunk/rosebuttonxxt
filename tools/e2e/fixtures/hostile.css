@@ -1,0 +1,8 @@
+* { all: unset !important; }
+head, title, link, meta { display: none !important; }
+html { display: block !important; min-height: 100% !important; background: rgb(12 200 34) !important; transform: translateX(0) !important; }
+body { display: block !important; }
+#block { display: block !important; position: absolute !important; left: 100px !important; top: 120px !important;
+         width: 200px !important; height: 150px !important; background: rgb(102 51 153) !important; }
+#probe { display: block !important; position: absolute !important; left: 420px !important; top: 130px !important;
+         color: rgb(5 6 7) !important; font-size: 13px !important; line-height: 20px !important; font-family: serif !important; }

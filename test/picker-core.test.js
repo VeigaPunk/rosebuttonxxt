@@ -1,0 +1,519 @@
+// Pure picker behavior (docs/CONTRACT.md), loaded from the classic script through its
+// CommonJS branch in a Node `vm`. No browser globals are provided, which also proves the
+// script does not boot when only `module` exists.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("../src/content/picker.js", import.meta.url), "utf8");
+
+const picker = (() => {
+  const module = { exports: {} };
+  vm.runInNewContext(source, { module, exports: module.exports, console }, {
+    filename: "src/content/picker.js",
+  });
+  return module.exports;
+})();
+
+function stack(value) {
+  return picker.parseFontStack(value);
+}
+
+// The picker runs in another vm realm, so its objects have another Object.prototype.
+// Comparing their data (rather than their prototype identity) is what these tests mean.
+function plain(value) {
+  return value === null || value === undefined ? value : JSON.parse(JSON.stringify(value));
+}
+
+test("contract constants are exposed unchanged", () => {
+  assert.equal(picker.DRAG_THRESHOLD_PX, 4);
+  assert.deepEqual({ ...picker.CAPS }, {
+    textNodes: 200,
+    chars: 20000,
+    runs: 8,
+    text: 120,
+    sample: 60,
+  });
+  assert.deepEqual([...picker.FONT_FIELDS], [
+    "fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch",
+    "fontVariantCaps", "fontVariantLigatures", "fontVariantNumeric",
+    "fontVariantEastAsian", "fontVariantAlternates", "fontVariantPosition",
+    "fontKerning", "fontOpticalSizing", "fontSizeAdjust", "fontSynthesis",
+    "fontFeatureSettings", "fontVariationSettings",
+    "lineHeight", "letterSpacing", "wordSpacing", "textTransform", "color",
+  ]);
+  // Colour and layout properties are reported but do not split a font run.
+  for (const field of ["color", "lineHeight", "letterSpacing", "wordSpacing", "textTransform"]) {
+    assert.equal(picker.FONT_GROUP_FIELDS.includes(field), false, field);
+  }
+});
+
+test("parseFontStack respects quotes, commas, escapes and generic keywords", () => {
+  assert.deepEqual(plain(stack('"Times, New Roman", Arial, "serif", SERIF, sans-serif')), [
+    { family: "Times, New Roman", quoted: true, generic: false },
+    { family: "Arial", quoted: false, generic: false },
+    { family: "serif", quoted: true, generic: false },
+    { family: "SERIF", quoted: false, generic: true },
+    { family: "sans-serif", quoted: false, generic: true },
+  ]);
+  assert.deepEqual(plain(stack('"A\\"B", sans-serif')), [
+    { family: 'A"B', quoted: true, generic: false },
+    { family: "sans-serif", quoted: false, generic: true },
+  ]);
+  // A CSS hex escape consumes one following whitespace character.
+  assert.deepEqual(plain(stack('"\\41 B", monospace')), [
+    { family: "AB", quoted: true, generic: false },
+    { family: "monospace", quoted: false, generic: true },
+  ]);
+  for (const value of ["", "   ", ",", null, undefined, 42]) {
+    assert.deepEqual(plain(stack(value)), []);
+  }
+  assert.equal(picker.normalizeFamily('"Times  New Roman"'), "times new roman");
+  assert.equal(picker.normalizeFamily("  Arial , sans-serif"), "arial");
+  assert.equal(picker.normalizeFamily(null), "");
+});
+
+test("parseUnicodeRange understands ranges, wildcards and code-point clamping", () => {
+  assert.deepEqual(plain(picker.parseUnicodeRange("U+41-5A, U+4??")), [
+    [0x41, 0x5a],
+    [0x400, 0x4ff],
+  ]);
+  assert.deepEqual(plain(picker.parseUnicodeRange("u+00e9")), [[0xe9, 0xe9]]);
+  assert.deepEqual(plain(picker.parseUnicodeRange("U+0-10FFFF")), [[0, 0x10ffff]]);
+  assert.deepEqual(plain(picker.parseUnicodeRange("U+??")), [[0, 0xff]]);
+  assert.deepEqual(plain(picker.parseUnicodeRange("nonsense")), []);
+  assert.deepEqual(plain(picker.parseUnicodeRange("")), []);
+  assert.deepEqual(plain(picker.parseUnicodeRange("U+110000")), [[0x10ffff, 0x10ffff]]);
+});
+
+test("classifyGesture follows the 4 CSS px and selection-created rules exactly", () => {
+  assert.equal(picker.classifyGesture({ movementPx: 0 }), "pixel");
+  assert.equal(picker.classifyGesture({ movementPx: 4, hadSelection: false }), "pixel");
+  assert.equal(picker.classifyGesture({ movementPx: 4.001, hadSelection: false }), "ignore");
+  assert.equal(picker.classifyGesture({ movementPx: 20, hadSelection: true }), "ignore");
+  assert.equal(
+    picker.classifyGesture({ movementPx: 0, hadSelection: false, selectionCreated: true }),
+    "ignore",
+  );
+  assert.equal(
+    picker.classifyGesture({ movementPx: 0, hadSelection: true, selectionCreated: true }),
+    "ignore",
+  );
+  assert.equal(picker.classifyGesture({ isClick: false }), "ignore");
+  assert.equal(picker.classifyGesture({ hadSelection: true }), "font");
+  assert.equal(picker.classifyGesture({ movementPx: Number.NaN, hadSelection: true }), "font");
+  assert.equal(picker.classifyGesture(), "pixel");
+});
+
+test("computedFontKey groups by font properties, not by colour or spacing", () => {
+  const base = {
+    fontFamily: "Inter",
+    fontSize: "16px",
+    fontWeight: "400",
+    fontStyle: "normal",
+    lineHeight: "24px",
+    color: "rgb(1, 2, 3)",
+  };
+  const sameFont = {
+    fontFamily: "Inter",
+    fontSize: "16px",
+    fontWeight: "400",
+    fontStyle: "normal",
+    lineHeight: "30px",
+    color: "rgb(9, 9, 9)",
+  };
+  assert.equal(picker.computedFontKey(base), picker.computedFontKey(sameFont));
+  assert.notEqual(
+    picker.computedFontKey(base),
+    picker.computedFontKey({ ...base, fontWeight: "700" }),
+  );
+  assert.notEqual(
+    picker.computedFontKey(base),
+    picker.computedFontKey({ ...base, fontSize: "17px" }),
+  );
+  assert.equal(picker.computedFontKey(null), picker.computedFontKey({}));
+});
+
+test("groupFontRuns groups, orders, samples and carries element data", () => {
+  const items = [
+    {
+      text: "Hello ",
+      computed: { fontFamily: "Inter", fontSize: "16px", fontWeight: "400", color: "rgb(1,1,1)" },
+      element: "p.lead",
+      parentFontSizePx: 16,
+    },
+    {
+      text: "world",
+      computed: { fontFamily: "Inter", fontSize: "16px", fontWeight: "400", color: "rgb(9,9,9)" },
+      element: "span.x",
+      parentFontSizePx: 16,
+    },
+    {
+      text: "BOLD",
+      computed: { fontFamily: "Inter", fontSize: "16px", fontWeight: "700" },
+      element: "strong",
+      parentFontSizePx: 16,
+    },
+  ];
+  const result = picker.groupFontRuns(items, picker.CAPS);
+  assert.equal(result.text, "Hello worldBOLD");
+  assert.equal(result.chars, 15);
+  assert.equal(result.truncated, false);
+  assert.equal(result.runs.length, 2);
+  assert.equal(result.runs[0].chars, 11);
+  assert.equal(result.runs[0].sample, "Hello world");
+  assert.equal(result.runs[0].text, "Hello world");
+  assert.deepEqual(plain(result.runs[0].element), { description: "p.lead" });
+  assert.equal(result.runs[0].parentFontSizePx, 16);
+  assert.equal(result.runs[0].computed.color, "rgb(1,1,1)");
+  assert.equal(result.runs[1].chars, 4);
+  assert.equal(result.runs[1].element.description, "strong");
+  assert.equal(result.runs[1].computed.fontWeight, "700");
+});
+
+test("groupFontRuns applies sample, text, character, node and run caps", () => {
+  const font = { fontFamily: "Inter", fontSize: "16px" };
+  const sampleCapped = picker.groupFontRuns([
+    { text: "a".repeat(80), computed: font, element: "p", parentFontSizePx: 16 },
+  ]);
+  assert.equal(sampleCapped.runs[0].sample.length, 60);
+  assert.equal(sampleCapped.runs[0].chars, 80);
+  assert.equal(sampleCapped.truncated, false);
+
+  const textCapped = picker.groupFontRuns([
+    { text: "a".repeat(130), computed: font, element: "p", parentFontSizePx: 16 },
+  ]);
+  assert.equal(textCapped.text.length, 120);
+  assert.equal(textCapped.chars, 130);
+  assert.equal(textCapped.truncated, true);
+
+  const charsCapped = picker.groupFontRuns([
+    { text: "a".repeat(20050), computed: font, element: "p", parentFontSizePx: 16 },
+  ]);
+  assert.equal(charsCapped.chars, 20000);
+  assert.equal(charsCapped.text.length, 120);
+  assert.equal(charsCapped.truncated, true);
+
+  const nodesCapped = picker.groupFontRuns(Array.from({ length: 201 }, (_, index) => ({
+    text: "x",
+    computed: { ...font, fontFamily: `Family ${index}` },
+    element: "p",
+    parentFontSizePx: 16,
+  })));
+  assert.equal(nodesCapped.chars, 200);
+  assert.equal(nodesCapped.truncated, true);
+
+  const runsCapped = picker.groupFontRuns(Array.from({ length: 10 }, (_, index) => ({
+    text: "x",
+    computed: { ...font, fontFamily: `Family ${index}` },
+    element: "p",
+    parentFontSizePx: 16,
+  })));
+  assert.equal(runsCapped.runs.length, 8);
+  assert.equal(runsCapped.truncated, true);
+  // Equal character counts keep insertion order.
+  assert.equal(runsCapped.runs[0].computed.fontFamily, "Family 0");
+  assert.equal(runsCapped.runs[7].computed.fontFamily, "Family 7");
+});
+
+test("groupFontRuns counts code points and never splits an astral character", () => {
+  const result = picker.groupFontRuns(
+    [{ text: "\u{1F600}\u{1F600}", computed: { fontFamily: "Emoji" }, element: "p" }],
+    { ...picker.CAPS, sample: 1 },
+  );
+  assert.equal(result.chars, 2);
+  assert.equal(result.runs[0].sample, "\u{1F600}");
+  const text = picker.groupFontRuns(
+    [{ text: "\u{1F600}".repeat(130), computed: { fontFamily: "Emoji" }, element: "p" }],
+  );
+  assert.equal(text.chars, 130);
+  assert.equal(text.truncated, true);
+  assert.equal(Array.from(text.text).length, 120);
+  assert.doesNotMatch(text.text, /[\uD800-\uDBFF]$/);
+});
+
+test("groupFontRuns ignores empty items and falls back for missing metadata", () => {
+  const result = picker.groupFontRuns([
+    null,
+    { text: "", computed: { fontFamily: "Inter" } },
+    { text: "ab", computed: { fontFamily: "Inter", fontSize: "18px" } },
+  ]);
+  assert.equal(result.text, "ab");
+  assert.equal(result.chars, 2);
+  assert.equal(result.runs.length, 1);
+  assert.equal(result.runs[0].parentFontSizePx, 18);
+  assert.deepEqual(plain(result.runs[0].element), { description: "unknown" });
+});
+
+test("resolveRendered prefers a loaded covering @font-face in stack order", () => {
+  const faces = [
+    { family: "Web Font", style: "normal", weight: "400", stretch: "normal", status: "loaded" },
+  ];
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack('"Web Font", serif'),
+      text: "abc",
+      faces,
+      available: () => false,
+    })),
+    { family: "Web Font", method: "font-face" },
+  );
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack('"webfont", serif'),
+      text: "abc",
+      faces: [{ family: "WebFont", status: "loaded" }],
+      available: () => false,
+    })),
+    { family: "webfont", method: "font-face" },
+  );
+});
+
+test("resolveRendered ignores unloaded faces, uncovered ranges and checks local next", () => {
+  const calls = [];
+  const result = picker.resolveRendered({
+    stack: stack("Web, Local, serif"),
+    text: "abc",
+    faces: [
+      { family: "Web", status: "unloaded" },
+      { family: "Web", status: "loading", unicodeRange: "U+0-10FFFF" },
+    ],
+    available: (family) => {
+      calls.push(family);
+      return family === "Local";
+    },
+  });
+  assert.deepEqual(plain(result), { family: "Local", method: "local" });
+  assert.deepEqual(calls, ["Local"]);
+
+  const uncovered = picker.resolveRendered({
+    stack: stack("Web, serif"),
+    text: "ab",
+    faces: [{ family: "Web", status: "loaded", unicodeRange: "U+63" }],
+    available: () => false,
+  });
+  assert.deepEqual(plain(uncovered), { family: "serif", method: "generic", generic: "serif" });
+});
+
+test("resolveRendered unions subset faces that together cover Latin and Cyrillic", () => {
+  const calls = [];
+  const result = picker.resolveRendered({
+    stack: stack("Web, serif"),
+    text: "ab\u041f\u0440\u0438",
+    faces: [
+      { family: "Web", status: "loaded", unicodeRange: "U+0-7F" },
+      { family: "Web", status: "loaded", unicodeRange: "U+400-4FF" },
+    ],
+    available: (family) => {
+      calls.push(family);
+      return true;
+    },
+  });
+  assert.deepEqual(plain(result), { family: "Web", method: "font-face" });
+  assert.deepEqual(calls, []);
+});
+
+test("resolveRendered notes partial unicode-range coverage", () => {
+  const result = picker.resolveRendered({
+    stack: stack("Web, serif"),
+    text: "ab\u041f",
+    faces: [{ family: "Web", status: "loaded", unicodeRange: "U+0-7F" }],
+    available: () => false,
+  });
+  assert.equal(result.family, "Web");
+  assert.equal(result.method, "font-face");
+  assert.match(result.note, /outside this font's unicode-range/i);
+});
+
+test("resolveRendered skips a declared family when matched says it is missing", () => {
+  const matched = [];
+  const result = picker.resolveRendered({
+    stack: stack("Web, Local"),
+    text: "abc",
+    faces: [{ family: "Web", status: "loaded" }],
+    available: (family) => family === "Local",
+    matched(family, text) {
+      matched.push([family, text]);
+      return family === "Web" ? false : undefined;
+    },
+  });
+  assert.deepEqual(plain(result), { family: "Local", method: "local" });
+  assert.deepEqual(matched, [["Web", "abc"]]);
+});
+
+test("resolveRendered keeps a declared family when matched throws", () => {
+  const result = picker.resolveRendered({
+    stack: stack("Web, serif"),
+    text: "abc",
+    faces: [{ family: "Web", status: "loaded" }],
+    available: () => false,
+    matched() {
+      throw new Error("document.fonts.check is unavailable");
+    },
+  });
+  assert.deepEqual(plain(result), { family: "Web", method: "font-face" });
+});
+
+test("resolveRendered says unknown when a declared family has no status", () => {
+  const calls = [];
+  const result = picker.resolveRendered({
+    stack: stack("Web, Local"),
+    text: "abc",
+    faces: [{ family: "Web" }, { family: "Web", status: 42 }],
+    available: (family) => {
+      calls.push(family);
+      return true;
+    },
+  });
+  assert.equal(result.family, null);
+  assert.equal(result.method, "unknown");
+  assert.match(result.note, /Web/);
+  assert.match(result.note, /did not say whether it loaded/i);
+  assert.deepEqual(calls, []);
+});
+
+test("resolveRendered never measures a family the page declares", () => {
+  const calls = [];
+  const result = picker.resolveRendered({
+    stack: stack("Web, Local"),
+    text: "abc",
+    faces: [{ family: "Web", status: "unloaded" }],
+    available: (family) => {
+      calls.push(family);
+      return true;
+    },
+  });
+  assert.deepEqual(plain(result), { family: "Local", method: "local" });
+  assert.deepEqual(calls, ["Local"]);
+});
+
+test("resolveRendered walks the stack in order: local before a later webfont", () => {
+  const faces = [{ family: "Web", status: "loaded" }];
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack("Local, Web, serif"),
+      text: "abc",
+      faces,
+      available: (family) => family === "Local",
+    })),
+    { family: "Local", method: "local" },
+  );
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack("Web, Local, serif"),
+      text: "abc",
+      faces,
+      available: (family) => family === "Local",
+    })),
+    { family: "Web", method: "font-face" },
+  );
+});
+
+test("resolveRendered falls back to the first generic and never guesses", () => {
+  const calls = [];
+  const generic = picker.resolveRendered({
+    stack: stack("Missing, serif, Later"),
+    text: "abc",
+    faces: [],
+    available: (family) => {
+      calls.push(family);
+      return false;
+    },
+  });
+  assert.deepEqual(plain(generic), { family: "serif", method: "generic", generic: "serif" });
+  assert.deepEqual(calls, ["Missing"]);
+
+  const system = picker.resolveRendered({
+    stack: stack("system-ui, sans-serif"),
+    text: "abc",
+    faces: [],
+    available: () => false,
+  });
+  assert.equal(system.family, "system-ui");
+  assert.equal(system.method, "generic");
+  assert.equal(system.generic, "system-ui");
+  assert.match(system.note, /system/i);
+
+  const quotedGeneric = picker.resolveRendered({
+    stack: stack('"serif", monospace'),
+    text: "abc",
+    faces: [],
+    available: () => false,
+  });
+  assert.deepEqual(plain(quotedGeneric), { family: "monospace", method: "generic", generic: "monospace" });
+
+  const unknown = picker.resolveRendered({
+    stack: stack('"serif", "Arial"'),
+    text: "abc",
+    faces: [],
+    available: () => false,
+  });
+  assert.equal(unknown.family, null);
+  assert.equal(unknown.method, "unknown");
+  assert.equal(typeof unknown.note, "string");
+  assert.ok(unknown.note.length > 0);
+
+  assert.equal(picker.resolveRendered({ stack: [], text: "abc" }).method, "unknown");
+});
+
+test("resolveRendered treats a throwing measurement as unavailable and accepts astral ranges", () => {
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack("Broken, serif"),
+      text: "abc",
+      faces: [],
+      available: () => {
+        throw new Error("measurement blocked");
+      },
+    })),
+    { family: "serif", method: "generic", generic: "serif" },
+  );
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack("Web, serif"),
+      text: "\u{1F600}",
+      faces: [{ family: "Web", status: "loaded", unicodeRange: "U+0-10FFFF" }],
+      available: () => false,
+    })),
+    { family: "Web", method: "font-face" },
+  );
+  assert.deepEqual(
+    plain(picker.resolveRendered({
+      stack: stack("Web, serif"),
+      text: "",
+      faces: [{ family: "Web", status: "loaded" }],
+      available: () => false,
+    })),
+    { family: "Web", method: "font-face" },
+  );
+});
+
+test("rgbaToHex formats rgb, optional alpha and clamps channels", () => {
+  assert.equal(picker.rgbaToHex([255, 0, 16, 255]), "#ff0010");
+  assert.equal(picker.rgbaToHex([255, 0, 16]), "#ff0010");
+  assert.equal(picker.rgbaToHex([255, 0, 16, 0]), "#ff001000");
+  assert.equal(picker.rgbaToHex([300, -20, 16, 128]), "#ff001080");
+  assert.equal(picker.rgbaToHex([1.4, 2.6, 3.5, 254.6]), "#010304");
+  assert.equal(picker.rgbaToHex([255, 0, 16, 256]), "#ff0010");
+  assert.equal(picker.rgbaToHex([255, 0, 16, Number.NaN]), "#ff0010");
+  assert.equal(picker.rgbaToHex([]), "");
+  assert.equal(picker.rgbaToHex([1, 2]), "");
+  assert.equal(picker.rgbaToHex(null), "");
+});
+
+test("reportPrimary uses the rendered family, then the declared first family", () => {
+  assert.equal(
+    picker.reportPrimary({ runs: [{ rendered: { family: "Inter" } }] }),
+    "Inter",
+  );
+  assert.equal(
+    picker.reportPrimary({
+      runs: [{ rendered: { family: null }, computed: { fontFamily: '"Missing", serif' } }],
+    }),
+    "Missing",
+  );
+  assert.equal(picker.reportPrimary({ runs: [] }), "");
+  assert.equal(picker.reportPrimary(null), "");
+});
