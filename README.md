@@ -92,7 +92,7 @@ To keep it installed, the file must be signed:
    export WEB_EXT_API_SECRET="…"
    web-ext sign --channel=unlisted --source-dir dist/firefox-android --artifacts-dir dist/signed
    ```
-   This uploads the version to AMO under the add-on ID `rosebutton@rosebuttonxxt`. AMO takes a version number once per add-on, so give a sideload build a version you do not plan to list.
+   This uploads the version to AMO under the add-on ID `rosebutton@rosebuttonxxt`. AMO keeps version numbers [unique across an add-on's channels, and a listed version must be higher than every version signed before it](https://mozilla.github.io/addons-server/topics/api/addons.html), so sign a sideload build with a lower version number than the one you plan to list.
 2. Copy the signed `.xpi` to the device.
 3. In Firefox for Android open **Settings → About Firefox** and tap the Firefox logo five times, then open **Settings → Install Extension from File** and choose the file ([Mozilla's instructions](https://extensionworkshop.com/documentation/publish/distribute-sideloading/#install-addon-from-file-android)).
 
