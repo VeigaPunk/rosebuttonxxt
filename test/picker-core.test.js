@@ -1,6 +1,7 @@
 // Pure picker behavior (docs/CONTRACT.md), loaded from the classic script through its
-// CommonJS branch in a Node `vm`. No browser globals are provided, which also proves the
-// script does not boot when only `module` exists.
+// CommonJS branch in a Node `vm`. No DOM globals are provided (`document` and `window`
+// stay absent), which also proves the script does not boot when only `module` exists.
+// `AbortController` is the one web global the controller needs once installed.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,12 @@ const source = readFileSync(new URL("../src/content/picker.js", import.meta.url)
 
 const picker = (() => {
   const module = { exports: {} };
-  vm.runInNewContext(source, { module, exports: module.exports, console }, {
+  vm.runInNewContext(source, {
+    module,
+    exports: module.exports,
+    console,
+    AbortController,
+  }, {
     filename: "src/content/picker.js",
   });
   return module.exports;
@@ -105,6 +111,175 @@ test("classifyGesture follows the 4 CSS px and selection-created rules exactly",
   assert.equal(picker.classifyGesture({ hadSelection: true }), "font");
   assert.equal(picker.classifyGesture({ movementPx: Number.NaN, hadSelection: true }), "font");
   assert.equal(picker.classifyGesture(), "pixel");
+});
+
+// The click state machine lives inside `install`, so these tests install the classic
+// script into a minimal fake isolated world and fire the events a browser would. Only
+// the APIs these click paths touch exist; the vm still has no `document` or `window`.
+function createClickHarness() {
+  const listeners = new Map();
+  const messages = [];
+  let selection = null;
+  const view = {
+    innerWidth: 800,
+    innerHeight: 600,
+    devicePixelRatio: 1,
+    getSelection: () => selection,
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(listener);
+    },
+    setTimeout() {
+      return 0;
+    },
+  };
+  view.parent = view;
+  const doc = { defaultView: view, activeElement: null, documentElement: null };
+  const runtime = {
+    id: "test-extension",
+    onMessage: { addListener() {} },
+    sendMessage(message) {
+      messages.push(message);
+      return new Promise(() => {});
+    },
+  };
+  const handle = picker.install({ browser: { runtime } }, doc);
+  handle.enable();
+
+  function eventOf(type, extra) {
+    const event = {
+      type,
+      target: null,
+      isTrusted: true,
+      button: 0,
+      pointerId: 1,
+      isPrimary: true,
+      detail: 1,
+      clientX: 10,
+      clientY: 10,
+      defaultPrevented: false,
+      immediateStopped: false,
+      propagationStopped: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopImmediatePropagation() {
+        this.immediateStopped = true;
+      },
+      stopPropagation() {
+        this.propagationStopped = true;
+      },
+      composedPath() {
+        return this.target ? [this.target] : [];
+      },
+    };
+    return Object.assign(event, extra);
+  }
+
+  function fire(type, extra) {
+    const event = eventOf(type, extra);
+    for (const listener of listeners.get(type) || []) listener(event);
+    return event;
+  }
+
+  return {
+    link: { nodeType: 1, localName: "a" },
+    messages,
+    setSelection(value) {
+      selection = value;
+    },
+    pointerDown(extra) {
+      fire("pointerdown", extra);
+    },
+    pointerMove(extra) {
+      fire("pointermove", extra);
+    },
+    pointerUp(extra) {
+      fire("pointerup", extra);
+    },
+    click(extra) {
+      return fire("click", extra);
+    },
+    doubleClick(extra) {
+      return fire("dblclick", extra);
+    },
+  };
+}
+
+function wordSelection() {
+  const start = { nodeType: 3, nodeValue: "word" };
+  const end = { nodeType: 3, nodeValue: "word" };
+  const range = {
+    collapsed: false,
+    startContainer: start,
+    startOffset: 0,
+    endContainer: end,
+    endOffset: 4,
+    cloneRange() {
+      return { ...this };
+    },
+  };
+  return {
+    rangeCount: 1,
+    anchorNode: start,
+    anchorOffset: 0,
+    focusNode: end,
+    focusOffset: 4,
+    direction: "forward",
+    getRangeAt() {
+      return range;
+    },
+    removeAllRanges() {
+      this.rangeCount = 0;
+    },
+    addRange(value) {
+      this.rangeCount = 1;
+      this.range = value;
+    },
+  };
+}
+
+test("consumes the second click of a double click that selects a word in a link", () => {
+  const harness = createClickHarness();
+  harness.pointerDown({ target: harness.link });
+  // The browser selects the word during the second gesture; the click must not follow
+  // the link even though it creates no report.
+  harness.setSelection(wordSelection());
+  harness.pointerUp({ target: harness.link });
+  const click = harness.click({ target: harness.link, detail: 2 });
+  assert.equal(click.defaultPrevented, true);
+  assert.equal(click.immediateStopped, true);
+  assert.equal(click.propagationStopped, true);
+  assert.equal(harness.messages.length, 0);
+  const dblclick = harness.doubleClick({ target: harness.link, detail: 2 });
+  assert.equal(dblclick.defaultPrevented, true);
+});
+
+test("consumes a drag's click, reports nothing and keeps the drag selection", () => {
+  const harness = createClickHarness();
+  harness.pointerDown({ target: harness.link });
+  harness.pointerMove({ target: harness.link, clientX: 30, clientY: 10 });
+  const selection = wordSelection();
+  harness.setSelection(selection);
+  harness.pointerUp({ target: harness.link, clientX: 30, clientY: 10 });
+  const click = harness.click({ target: harness.link });
+  assert.equal(click.defaultPrevented, true);
+  assert.equal(harness.messages.length, 0);
+  assert.equal(selection.rangeCount, 1);
+});
+
+test("reports a preselection, consumes the click and keeps the selection", () => {
+  const harness = createClickHarness();
+  const selection = wordSelection();
+  harness.setSelection(selection);
+  harness.pointerDown({ target: harness.link });
+  harness.pointerUp({ target: harness.link });
+  const click = harness.click({ target: harness.link });
+  assert.equal(click.defaultPrevented, true);
+  assert.equal(harness.messages.length, 1);
+  assert.equal(harness.messages[0].type, "rbx:pick");
+  assert.equal(harness.messages[0].kind, "font");
+  assert.equal(selection.rangeCount, 1);
 });
 
 test("computedFontKey groups by font properties, not by colour or spacing", () => {

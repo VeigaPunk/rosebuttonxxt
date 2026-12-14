@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rosebutton Android fixture</title>
+<style>
+  @font-face {
+    font-family: "RoseFixture Sans";
+    src: url("/rose-fixture-sans.woff2") format("woff2");
+    font-display: block;
+  }
+  html, body { margin: 0; padding: 0; background: rgb(12 200 34); }
+  #block { position: absolute; left: 20px; top: 40px; width: 240px; height: 120px;
+           background: rgb(102 51 153); }
+  #select { position: absolute; left: 20px; top: 200px; width: 320px; margin: 0;
+            color: rgb(20 30 40); background: rgb(255 255 255);
+            font: 24px/36px "RoseFixture Sans", monospace; -webkit-user-select: text; user-select: text; }
+  #link { position: absolute; left: 20px; top: 300px; display: block; width: 240px; height: 60px;
+          background: rgb(10 120 200); color: rgb(255 255 255); font: 20px/60px sans-serif;
+          text-align: center; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="block" aria-label="flat purple color block"></div>
+<p id="select">Android selection</p>
+<a id="link" href="/navigated.html">Do not navigate</a>
+<script>
+  window.androidLinkClicks = 0;
+  document.getElementById("link").addEventListener("click", () => { window.androidLinkClicks += 1; });
+</script>
+</body>
+</html>

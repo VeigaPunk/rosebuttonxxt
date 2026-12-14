@@ -171,6 +171,21 @@ test("mapScreenshotPoint maps a 150% page zoom viewport into its screenshot", ()
   assert.deepEqual(result, { ok: true, device: { x: 1919, y: 1199 }, scale: 1.5 });
 });
 
+test("mapScreenshotPoint accepts Fenix's taller page-origin capture only when explicitly allowed", () => {
+  const point = { x: 140, y: 100 };
+  const viewport = { width: 360, height: 528 };
+  const bitmap = { width: 540, height: 888 };
+  assert.deepEqual(
+    mapScreenshotPoint(point, viewport, bitmap, 1.5, 1, { allowExtraHeight: true }),
+    { ok: true, device: { x: 210, y: 150 }, scale: 1.5 },
+  );
+  const strict = mapScreenshotPoint(point, viewport, bitmap, 1.5);
+  assert.equal(strict.ok, false);
+  assert.match(strict.message, /540×888/);
+  const wrongWidth = mapScreenshotPoint(point, viewport, { width: 720, height: 1184 }, 1.5, 1, { allowExtraHeight: true });
+  assert.equal(wrongWidth.ok, false);
+});
+
 test("mapScreenshotPoint accepts the near edges and rejects the half-open far edges", () => {
   const viewport = { width: 1024, height: 768 };
   const bitmap = { width: 2048, height: 1536 };

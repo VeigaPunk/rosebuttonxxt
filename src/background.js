@@ -151,14 +151,16 @@ export function createBackground(api, options = {}) {
     return stateForTab(null, `No current tab is available. ${hint}`);
   }
 
-  async function setOff(tabId, reason) {
+  async function setOff(tabId, reason, { notify = true } = {}) {
     onTabs.delete(tabId);
     origins.delete(tabId);
     if (reason) reasons.set(tabId, reason);
     else reasons.delete(tabId);
     await publishState();
     await badge(tabId);
-    await tell(tabId, MSG.DISABLE);
+    // A refused injection or a new document has no picker to notify. Firefox logs
+    // the rejected sendMessage as an uncaught exception even when we catch it.
+    if (notify) await tell(tabId, MSG.DISABLE);
   }
 
   async function inject(tab) {
@@ -179,7 +181,7 @@ export function createBackground(api, options = {}) {
     try {
       await inject(tab);
     } catch (error) {
-      await setOff(tab.id, injectionReason(error, hint));
+      await setOff(tab.id, injectionReason(error, hint), { notify: false });
     }
     return stateForTab(tab.id);
   }
@@ -192,15 +194,19 @@ export function createBackground(api, options = {}) {
   async function toggle(tab) {
     await restore();
     if (!Number.isInteger(tab?.id)) return noTab();
-    if (Number.isInteger(tab.windowId)) targets.set(tab.windowId, tab.id);
+    if (Number.isInteger(tab.windowId)) {
+      // Fenix gives each tab its own window id. Keep insertion order as recency so a
+      // panel tab in its new window can still find the page action that owns it.
+      if (api.surface === "tab") targets.delete(tab.windowId);
+      targets.set(tab.windowId, tab.id);
+    }
     return onTabs.has(tab.id) ? disable(tab.id) : enable(tab);
   }
 
   /**
    * The toolbar button and the shortcut. A side panel or sidebar only opens inside the
-   * user gesture, so that call is made before anything is awaited. A tab needs no
-   * gesture; it is opened (or brought to the front) once the picker really turned on, so
-   * turning the picker off never takes the user away from the page.
+   * user gesture, so that call is made before anything is awaited. The tab surface stays
+   * on the page for both turning on and turning off; publishPick raises it for a report.
    */
   function onAction(tab) {
     if (!Number.isInteger(tab?.id)) return;
@@ -212,19 +218,7 @@ export function createBackground(api, options = {}) {
         // The toggle still works when the surface cannot open right now.
       }
     }
-    void serialize(async () => {
-      const state = await toggle(tab);
-      if (api.surface !== "tab" || !state.on) return;
-      try {
-        const opened = await api.openPanel({ tabId: panelTab });
-        if (Number.isInteger(opened?.id) && opened.id !== panelTab) {
-          panelTab = opened.id;
-          await publishState();
-        }
-      } catch {
-        // The picker is on; the report is still written for a panel opened later.
-      }
-    }).catch(() => undefined);
+    void serialize(() => toggle(tab)).catch(() => undefined);
   }
 
   /** The tab a get-state / set-on message is about. */
@@ -237,7 +231,12 @@ export function createBackground(api, options = {}) {
         panelTab = senderTab.id;
         await publishState();
       }
-      const tracked = targets.get(senderTab.windowId);
+      let tracked = targets.get(senderTab.windowId);
+      if (!Number.isInteger(tracked) && api.surface === "tab") {
+        // Android's tabs.create puts the panel in a different windowId from the page.
+        // The most recent Extensions action is therefore the only reliable owner.
+        for (const tabId of targets.values()) tracked = tabId;
+      }
       if (!Number.isInteger(tracked)) return null;
       try {
         return await api.tabs.get(tracked);
@@ -250,6 +249,19 @@ export function createBackground(api, options = {}) {
     // A side panel or sidebar has no tab of its own: it shows its window's current tab.
     const tabs = await api.tabs.query({ active: true, lastFocusedWindow: true });
     return tabs[0] ?? null;
+  }
+
+  async function raiseTabPanel() {
+    if (api.surface !== "tab") return;
+    try {
+      const opened = await api.openPanel({ tabId: panelTab });
+      if (Number.isInteger(opened?.id) && opened.id !== panelTab) {
+        panelTab = opened.id;
+        await publishState();
+      }
+    } catch {
+      // The report remains in storage for a panel the user can open later.
+    }
   }
 
   async function publishPick(message, sender) {
@@ -272,17 +284,23 @@ export function createBackground(api, options = {}) {
           throw new Error("Cannot determine: this tab is not in front any more, so its pixels cannot be captured. Click again.");
         }
         const dataUrl = await captureVisibleTab(api, sender.tab.windowId);
-        const sample = await samplePixel(dataUrl, message);
+        const sample = await samplePixel(dataUrl, message, {
+          // Fenix's captureVisibleTab can be taller than the layout viewport, with
+          // page pixel (0,0) still at the bitmap origin. Other engines stay strict.
+          allowExtraHeight: api.isFirefox && api.surface === "tab",
+        });
         result = { kind: "pixel", at: now(), ...sample };
       } else {
         throw new Error("The picker sent an unknown report type. Click again.");
       }
       await api.storage.session.set({ [KEY.LAST]: result });
+      await raiseTabPanel();
       return { ok: true, result };
     } catch (error) {
       const messageText = errorText(error) || "Rosebutton could not read this click. Try again.";
       const result = { kind: "error", at: now(), tool, message: messageText };
       await api.storage.session.set({ [KEY.LAST]: result });
+      await raiseTabPanel();
       return { ok: false, message: messageText };
     }
   }
@@ -310,14 +328,14 @@ export function createBackground(api, options = {}) {
       const known = origins.get(tabId);
       const next = changeInfo.url ? originOf(changeInfo.url) : "";
       if (known && next && known !== next) {
-        await setOff(tabId, navigationReason(hint));
+        await setOff(tabId, navigationReason(hint), { notify: false });
         return;
       }
       if (changeInfo.status !== "complete") return;
       try {
         await inject({ ...tab, id: tabId });
       } catch {
-        await setOff(tabId, navigationReason(hint));
+        await setOff(tabId, navigationReason(hint), { notify: false });
       }
     }).catch(() => undefined);
   });

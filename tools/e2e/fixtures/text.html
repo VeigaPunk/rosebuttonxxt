@@ -9,15 +9,28 @@
     src: url("/rose-fixture-sans.woff2") format("woff2");
     font-display: block;
   }
+  /* This declaration is used but cannot load. It must not fall through to local-font
+     measurement merely because a host happens to have a similarly named family. */
+  @font-face {
+    font-family: "Rose Failed Local";
+    src: local("Rose Missing Internal 9z");
+    font-display: block;
+  }
   html, body { margin: 0; padding: 0; background: rgb(255 255 255); }
   p { position: absolute; left: 40px; margin: 0; font-size: 28px; line-height: 40px; color: rgb(20 30 40); }
   /* The first family does not exist; the browser must fall through to the fixture web font. */
   #declared { top: 60px; font-family: "Missing Family Rose 9z", "RoseFixture Sans", monospace; }
   #generic { top: 180px; font-family: serif; }
+  #local { top: 300px; font-family: "DejaVu Sans", monospace; }
+  #fallback { top: 360px; font-family: "Missing Family Rose 9z", "DejaVu Sans", monospace; }
+  #failed { top: 420px; font-family: "Rose Failed Local", serif; }
 </style>
 </head>
 <body>
 <p id="declared">Declared stack text falls back to the fixture web font.</p>
 <p id="generic">Generic serif text renders with the browser serif.</p>
+<p id="local">Installed local font measurement finds DejaVu Sans.</p>
+<p id="fallback">A missing first family falls through to DejaVu Sans.</p>
+<p id="failed">A failed page-declared face is never called a local font.</p>
 </body>
 </html>
