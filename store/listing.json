@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "updated": "2026-12-14",
+  "name": "rosebutton — fonts & colors",
+  "language": "English",
+  "languageCode": "en-US",
+  "urls": {
+    "homepage": "https://github.com/VeigaPunk/rosebuttonxxt",
+    "support": "https://github.com/VeigaPunk/rosebuttonxxt/issues",
+    "privacy": "https://github.com/VeigaPunk/rosebuttonxxt/blob/main/PRIVACY.md",
+    "repository": "https://github.com/VeigaPunk/rosebuttonxxt",
+    "license": "https://github.com/VeigaPunk/rosebuttonxxt/blob/main/LICENSE"
+  },
+  "license": {
+    "name": "MIT",
+    "copyright": "Copyright (c) 2026 VeigaPunk"
+  },
+  "singlePurpose": "rosebutton — fonts & colors has one purpose: with the picker on for the current tab, one primary-button click reports the font of the selected text, or the color of the clicked pixel, in every notation, and shows that report beside the page.",
+  "remoteCode": "No. Every HTML, CSS and JavaScript file ships inside the package. There is no eval, no new Function, no remote script, no remotely hosted module, no WebAssembly and no code downloaded at run time. The manifest declares no host permissions, and the extension page content security policy sets connect-src to 'none'.",
+  "permissions": [
+    {
+      "permission": "activeTab",
+      "type": "API permission",
+      "appliesTo": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "justification": "Granted only when you click the toolbar button or press the shortcut. It gives the extension temporary access to the current tab so the picker can be injected there, and it expires on a cross-origin navigation or when the tab closes. No host permission and no <all_urls> pattern is declared."
+    },
+    {
+      "permission": "scripting",
+      "type": "API permission",
+      "appliesTo": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "justification": "Injects the one classic picker script into the current tab when you turn the picker on, and re-injects it after same-origin navigations while the activeTab grant lasts. It never runs on a page where you did not turn the picker on, and it injects only the packaged file."
+    },
+    {
+      "permission": "storage",
+      "type": "API permission",
+      "appliesTo": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "justification": "Keeps session-only state in storage.session: which tabs currently have the picker on, and the last result shown in the panel. No local or synced storage is used. The last result can include the selected text or sampled color; session state disappears when the browser closes."
+    },
+    {
+      "permission": "sidePanel",
+      "type": "API permission",
+      "appliesTo": [
+        "chrome",
+        "edge"
+      ],
+      "justification": "Hosts the font and color report beside the page in Chrome's side panel and Edge's side panel. It is the extension's only surface on those browsers. The Firefox build declares sidebar_action instead and does not contain this permission."
+    }
+  ],
+  "permissionNotes": [
+    "No host_permissions key is declared. The picker reaches only a tab where you invoked the toolbar button or shortcut and the activeTab grant applies.",
+    "The Firefox build uses sidebar_action, a manifest key rather than a permission; the Firefox build does not contain sidePanel.",
+    "No permission is used for advertising, analytics, profiling or any purpose other than the single purpose above."
+  ],
+  "dataDisclosures": [
+    {
+      "category": "Personally identifiable information",
+      "transmitted": false,
+      "details": "No account, name, email address or other identifier is collected."
+    },
+    {
+      "category": "Health information",
+      "transmitted": false,
+      "details": "Not collected, read or inferred."
+    },
+    {
+      "category": "Financial and payment information",
+      "transmitted": false,
+      "details": "Not collected. The extension has no payments, purchases or subscriptions."
+    },
+    {
+      "category": "Authentication information",
+      "transmitted": false,
+      "details": "No sign-in, password, token or API key. The extension asks for no credentials."
+    },
+    {
+      "category": "Personal communications",
+      "transmitted": false,
+      "details": "No email, chat, message or comment content is read, stored or transmitted."
+    },
+    {
+      "category": "Location",
+      "transmitted": false,
+      "details": "Not collected. No geolocation permission is requested."
+    },
+    {
+      "category": "Web history",
+      "transmitted": false,
+      "details": "No history, visited URL or navigation log is stored or transmitted."
+    },
+    {
+      "category": "User activity",
+      "transmitted": false,
+      "details": "No analytics, telemetry, click tracking or interaction log."
+    },
+    {
+      "category": "Website content",
+      "transmitted": false,
+      "details": "Selected text and sampled pixel values are processed inside the browser to render the report. They are never transmitted, and only the last report stays in session storage."
+    }
+  ],
+  "privacyStatements": [
+    "No data is sold, shared, transferred or used for advertising or profiling.",
+    "No analytics, telemetry, crash reporting or advertising identifiers.",
+    "No account, sign-in, API key or network request.",
+    "Selected text and sampled pixels are processed in the browser and never leave the device.",
+    "The last report is kept in session storage only and is cleared when the browser closes.",
+    "No remote code; every script, style, font and image ships inside the package."
+  ],
+  "keywords": [
+    "font finder",
+    "color picker",
+    "eyedropper",
+    "css fonts",
+    "color formats",
+    "design tools",
+    "page inspector"
+  ],
+  "reviewSteps": [
+    "Load or install the extension. No account, key or network access is needed.",
+    "Open any normal web page and click the toolbar button (or press Alt+Shift+R). The panel opens and the badge reads ON.",
+    "Select a sentence, then click once inside the selection. The panel shows the font report.",
+    "Click empty space with nothing selected. The panel shows the clicked pixel's color in every notation.",
+    "Press Esc or click the toolbar button again to turn the picker off."
+  ],
+  "media": [
+    {
+      "role": "screenshot-font",
+      "kind": "screenshot",
+      "file": "store/screenshots/font-1280x800.png",
+      "width": 1280,
+      "height": 800,
+      "stores": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "requiredFor": [
+        "chrome"
+      ],
+      "caption": "Font report for the selected text, with @font-face sources"
+    },
+    {
+      "role": "screenshot-pixel",
+      "kind": "screenshot",
+      "file": "store/screenshots/pixel-1280x800.png",
+      "width": 1280,
+      "height": 800,
+      "stores": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "requiredFor": [
+        "chrome"
+      ],
+      "caption": "Color of the clicked pixel in every notation"
+    },
+    {
+      "role": "store-icon",
+      "kind": "icon",
+      "file": "icons/icon128.png",
+      "width": 128,
+      "height": 128,
+      "stores": [
+        "chrome",
+        "firefox"
+      ],
+      "requiredFor": [
+        "chrome"
+      ],
+      "caption": "Store icon for Chrome; optional AMO listing icon"
+    },
+    {
+      "role": "edge-logo",
+      "kind": "logo",
+      "file": "store/promo/edge-logo-300x300.png",
+      "width": 300,
+      "height": 300,
+      "stores": [
+        "edge"
+      ],
+      "requiredFor": [
+        "edge"
+      ],
+      "caption": "Required Edge extension logo, 1:1"
+    },
+    {
+      "role": "small-promo-tile",
+      "kind": "promo",
+      "file": "store/promo/small-tile-440x280.png",
+      "width": 440,
+      "height": 280,
+      "stores": [
+        "chrome",
+        "edge"
+      ],
+      "requiredFor": [],
+      "caption": "Optional small promotional tile"
+    },
+    {
+      "role": "marquee",
+      "kind": "promo",
+      "file": "store/promo/marquee-1400x560.png",
+      "width": 1400,
+      "height": 560,
+      "stores": [
+        "chrome",
+        "edge"
+      ],
+      "requiredFor": [],
+      "caption": "Optional marquee and Edge large promotional tile"
+    }
+  ],
+  "stores": {
+    "chrome": {
+      "name": "rosebutton — fonts & colors",
+      "shortDescription": "Click a page to get the font of the selected text, or the clicked pixel's color, in every notation. Works offline.",
+      "description": "rosebutton — fonts & colors answers one question about the page in front of you. Turn the picker on, then click: if text is selected, you get the font that text actually uses; if nothing is selected, you get the color of the pixel you clicked. The report appears in the side panel, next to the page.\n\nTURN IT ON\n\nClick the toolbar button or press Alt+Shift+R. The side panel opens, the badge reads ON, and the picker is active for this tab only. Click the button again, press Esc in the page, or use the switch in the panel to turn it off. A cross-origin navigation or a restricted page turns it off and says how to turn it on again.\n\nFONT OF SELECTED TEXT\n\nSelect a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.\n\nCOLOR OF A CLICKED PIXEL\n\nClick any pixel without a selection. rosebutton reads that pixel from the rendered page, as the browser composited it, so images, gradients, shadows and overlays count. It writes the color in every notation of the rosebutton color core: CSS (hex, rgb, hsl, hwb, a color name, lab, lch, oklab, oklch and the color() spaces from sRGB to Rec. 2020), numeric forms (HSV, OKHSL, OKHSV, CMYK and plain tuples), terminal and editor codes, platform code for Android, Compose, SwiftUI and GLSL, and derived facts such as luminance and contrast against black and white.\n\nPRIVACY AND OFFLINE USE\n\nrosebutton makes no network request. There is no account, no sign-in, no API key, no analytics, no telemetry, no advertising and no remote code. Font and color calculation runs inside your browser on the page you are already reading; the page's text and pixels are never sent anywhere. The panel keeps only the last report in session storage, and it disappears when the browser closes.\n\nREQUIREMENTS\n\nChrome 116 or later, the minimum version in the manifest. The Firefox build uses a sidebar on desktop and a normal tab on Android. The extension has no host permissions and asks for access only to the tab where you turn the picker on.\n\nSUPPORT\n\nQuestions and bug reports are welcome in the project's issue tracker.",
+      "category": "Developer Tools",
+      "language": "English",
+      "reviewerNotes": [
+        "No account, key or network access is needed; there are no test credentials.",
+        "Open any normal web page and click the toolbar button (or press Alt+Shift+R). The side panel opens and the badge reads ON.",
+        "Select a sentence and click once inside the selection to see the font report, including the @font-face sources.",
+        "Click empty space with no selection to see the clicked pixel's color in every notation.",
+        "Press Esc or click the toolbar button again to turn the picker off. A cross-origin navigation also turns it off.",
+        "All processing is local. The extension makes no network request and declares no host permissions."
+      ],
+      "testInstructions": {
+        "username": "",
+        "password": "",
+        "additional": "No account or key is needed. Load or install the extension, open any normal web page, and click the toolbar button (or press Alt+Shift+R). Select a sentence and click once inside it to see the font report; click empty space with nothing selected to see the pixel color. Press Esc to turn the picker off. Everything runs locally with no network access."
+      }
+    },
+    "edge": {
+      "name": "rosebutton — fonts & colors",
+      "shortDescription": "Click a page to get the font of the selected text, or the clicked pixel's color, in every notation. Works offline.",
+      "description": "rosebutton — fonts & colors answers one question about the page in front of you. Turn the picker on, then click: if text is selected, you get the font that text actually uses; if nothing is selected, you get the color of the pixel you clicked. The report appears in the side panel, next to the page.\n\nTURN IT ON\n\nClick the toolbar button or press Alt+Shift+R. The side panel opens, the badge reads ON, and the picker is active for this tab only. Click the button again, press Esc in the page, or use the switch in the panel to turn it off. A cross-origin navigation or a restricted page turns it off and says how to turn it on again.\n\nFONT OF SELECTED TEXT\n\nSelect a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.\n\nCOLOR OF A CLICKED PIXEL\n\nClick any pixel without a selection. rosebutton reads that pixel from the rendered page, as the browser composited it, so images, gradients, shadows and overlays count. It writes the color in every notation of the rosebutton color core: CSS (hex, rgb, hsl, hwb, a color name, lab, lch, oklab, oklch and the color() spaces from sRGB to Rec. 2020), numeric forms (HSV, OKHSL, OKHSV, CMYK and plain tuples), terminal and editor codes, platform code for Android, Compose, SwiftUI and GLSL, and derived facts such as luminance and contrast against black and white.\n\nPRIVACY AND OFFLINE USE\n\nrosebutton makes no network request. There is no account, no sign-in, no API key, no analytics, no telemetry, no advertising and no remote code. Font and color calculation runs inside your browser on the page you are already reading; the page's text and pixels are never sent anywhere. The panel keeps only the last report in session storage, and it disappears when the browser closes.\n\nREQUIREMENTS\n\nMicrosoft Edge 116 or later, the minimum Chromium version in the manifest. The Firefox build uses a sidebar on desktop and a normal tab on Android. The extension has no host permissions and asks for access only to the tab where you turn the picker on.\n\nSUPPORT\n\nQuestions and bug reports are welcome in the project's issue tracker.",
+      "category": "Developer Tools",
+      "language": "English",
+      "reviewerNotes": [
+        "No account, key or network access is needed; there are no test credentials.",
+        "Open any normal web page and click the toolbar button (or press Alt+Shift+R). The side panel opens and the badge reads ON.",
+        "Select a sentence and click once inside the selection to see the font report, including the @font-face sources.",
+        "Click empty space with no selection to see the clicked pixel's color in every notation.",
+        "Press Esc or click the toolbar button again to turn the picker off. A cross-origin navigation also turns it off.",
+        "All processing is local. The extension makes no network request and declares no host permissions."
+      ]
+    },
+    "firefox": {
+      "name": "rosebutton — fonts & colors",
+      "shortDescription": "Click a page to get the font of the selected text, or the clicked pixel's color, in every notation. Works offline.",
+      "description": "rosebutton — fonts & colors is a Firefox extension for inspecting the page you are reading. Turn the picker on, then click once: if text is selected, the sidebar reports the font that text actually uses; if nothing is selected, it reports the color of the pixel you clicked.\n\nON DESKTOP AND ANDROID\n\nOn Firefox desktop the report opens in the sidebar. On Firefox for Android the same panel opens in a normal tab, because Android has no sidebar. On desktop, the toolbar button or Alt+Shift+R turns the picker on or off; on Android, use the extension's entry in the Extensions menu or the switch in the panel. Esc turns it off. A same-origin navigation keeps it on; a cross-origin navigation or a restricted page turns it off and says how to turn it back on.\n\nFONT OF SELECTED TEXT\n\nSelect a sentence with the mouse or keyboard, then click once inside the selection. rosebutton reports the family the browser uses for that text and how it found out (a loaded font face, a local font or a generic family), and says so plainly when that cannot be determined; it never guesses. A selection that mixes fonts is reported font by font, the one with the most characters first. For each font you get the computed properties (family stack, size, weight, style, stretch, variants, kerning, optical sizing, size adjust, synthesis, feature and variation settings, line height, letter and word spacing, color) and the matching @font-face rules with their sources, unicode ranges and load status. The same font is then written in every way a browser lets a font be defined: CSS longhands and the font shorthand, the size in every unit, the weight as a number, keyword or name, a declaration block, an inline style attribute, custom properties, @font-face and local(), a preload link, the CSSOM, the FontFace API, canvas, SVG presentation attributes and the legacy font element.\n\nCOLOR OF A CLICKED PIXEL\n\nClick any pixel without a selection. rosebutton reads that pixel from the rendered page, as the browser composited it, so images, gradients, shadows and overlays count. It writes the color in every notation of the rosebutton color core: CSS (hex, rgb, hsl, hwb, a color name, lab, lch, oklab, oklch and the color() spaces from sRGB to Rec. 2020), numeric forms (HSV, OKHSL, OKHSV, CMYK and plain tuples), terminal and editor codes, platform code for Android, Compose, SwiftUI and GLSL, and derived facts such as luminance and contrast against black and white.\n\nPRIVACY AND OFFLINE USE\n\nrosebutton makes no network request. There is no account, no sign-in, no API key, no analytics, no telemetry, no advertising and no remote code. Font and color calculation runs inside your browser on the page you are already reading; the page's text and pixels are never sent anywhere. The panel keeps only the last report in session storage, and it disappears when the browser closes.\n\nREQUIREMENTS\n\nFirefox 140 or later on desktop, Firefox for Android 142 or later. Both are the minimum versions in the Firefox manifest. The extension has no host permissions and asks for access only to the tab where you turn the picker on.\n\nSUPPORT\n\nQuestions and bug reports are welcome in the project's issue tracker.",
+      "category": "Web Development",
+      "language": "English",
+      "reviewerNotes": [
+        "No account, key or network access is needed; there are no test credentials.",
+        "Open any normal web page and click the toolbar button (or press Alt+Shift+R). The sidebar opens on desktop; on Android the panel opens in a tab. The badge reads ON.",
+        "Select a sentence and click once inside the selection to see the font report, including the @font-face sources.",
+        "Click empty space with no selection to see the clicked pixel's color in every notation.",
+        "Press Esc or click the toolbar button again to turn the picker off. A cross-origin navigation also turns it off.",
+        "All processing is local. The extension makes no network request and declares no host permissions. The Firefox build declares sidebar_action instead of Chrome's sidePanel permission.",
+        "data_collection_permissions.required is none: no data is collected or transmitted."
+      ],
+      "dataCollection": {
+        "required": [
+          "none"
+        ],
+        "notes": [
+          "The extension collects and transmits no data. Font and color values are computed locally; no page text, pixel, URL, setting or identifier leaves the browser.",
+          "No analytics, telemetry, crash reporting or advertising. No account or sign-in.",
+          "This matches browser_specific_settings.gecko.data_collection_permissions.required = [\"none\"] in the Firefox manifest."
+        ]
+      },
+      "license": "MIT, Copyright (c) 2026 VeigaPunk.",
+      "slug": "rosebutton-fonts-colors",
+      "geckoId": "rosebutton@rosebuttonxxt",
+      "amoCategories": [
+        "web-development"
+      ]
+    }
+  }
+}
