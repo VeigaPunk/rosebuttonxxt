@@ -61,6 +61,40 @@ test("the toolbar shortcut is discovered without making Android commands mandato
   assert.equal(await withoutCommands.toggleShortcut(), "");
 });
 
+test("tab activation and window focus request the front tab state again", async () => {
+  const activated = event();
+  const focused = event();
+  const sent = [];
+  const namespace = {
+    runtime: { sendMessage: (message) => { sent.push(message); return { on: false, tabId: 7 }; } },
+    tabs: { onActivated: activated },
+    windows: { onFocusChanged: focused, WINDOW_ID_NONE: -1 },
+  };
+  const api = createPanelApi({ browser: namespace });
+  const seen = [];
+  const disconnect = api.onFrontTabChanged(() => {
+    seen.push(api.getState());
+  });
+
+  activated.emit({ tabId: 8, windowId: 1 });
+  focused.emit(1);
+  focused.emit(-1);
+  assert.deepEqual(await Promise.all(seen), [{ on: false, tabId: 7 }, { on: false, tabId: 7 }]);
+  assert.deepEqual(sent, [{ type: MSG.GET_STATE }, { type: MSG.GET_STATE }]);
+
+  disconnect();
+  activated.emit({ tabId: 9, windowId: 1 });
+  focused.emit(1);
+  assert.equal(sent.length, 2, "the returned cleanup removes both browser listeners");
+  assert.equal(activated.size, 0);
+  assert.equal(focused.size, 0);
+});
+
+test("front-tab tracking also works without optional tabs or windows events", () => {
+  const api = createPanelApi({ browser: {} });
+  assert.doesNotThrow(() => api.onFrontTabChanged(() => {})());
+});
+
 test("a page outside the extension gets a clear namespace failure", () => {
   assert.equal(resolveNamespace({}), null);
   assert.throws(() => createPanelApi({}), /WebExtension namespace is unavailable/);
