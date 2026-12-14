@@ -151,14 +151,16 @@ export function createBackground(api, options = {}) {
     return stateForTab(null, `No current tab is available. ${hint}`);
   }
 
-  async function setOff(tabId, reason) {
+  async function setOff(tabId, reason, { notify = true } = {}) {
     onTabs.delete(tabId);
     origins.delete(tabId);
     if (reason) reasons.set(tabId, reason);
     else reasons.delete(tabId);
     await publishState();
     await badge(tabId);
-    await tell(tabId, MSG.DISABLE);
+    // A refused injection or a new document has no picker to notify. Firefox logs
+    // the rejected sendMessage as an uncaught exception even when we catch it.
+    if (notify) await tell(tabId, MSG.DISABLE);
   }
 
   async function inject(tab) {
@@ -179,7 +181,7 @@ export function createBackground(api, options = {}) {
     try {
       await inject(tab);
     } catch (error) {
-      await setOff(tab.id, injectionReason(error, hint));
+      await setOff(tab.id, injectionReason(error, hint), { notify: false });
     }
     return stateForTab(tab.id);
   }
@@ -326,14 +328,14 @@ export function createBackground(api, options = {}) {
       const known = origins.get(tabId);
       const next = changeInfo.url ? originOf(changeInfo.url) : "";
       if (known && next && known !== next) {
-        await setOff(tabId, navigationReason(hint));
+        await setOff(tabId, navigationReason(hint), { notify: false });
         return;
       }
       if (changeInfo.status !== "complete") return;
       try {
         await inject({ ...tab, id: tabId });
       } catch {
-        await setOff(tabId, navigationReason(hint));
+        await setOff(tabId, navigationReason(hint), { notify: false });
       }
     }).catch(() => undefined);
   });
