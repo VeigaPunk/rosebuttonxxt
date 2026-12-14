@@ -277,6 +277,7 @@
         "Click empty space with no selection to see the clicked pixel's color in every notation.",
         "Press Esc or click the toolbar button again to turn the picker off. Firefox ends the activeTab grant at every new document, so every navigation turns it off with a reason.",
         "Android has no commands API or shortcut. Turning on or off shows a page confirmation and does not raise the panel; a pick raises it.",
+        "The shared AMO manifest keeps desktop commands and sidebar_action. Fenix 162 passes the Android flow with those keys and logs manifest warnings for them, not install errors.",
         "All processing is local. The extension makes no network request and declares no host permissions. The Firefox build declares sidebar_action instead of Chrome's sidePanel permission.",
         "data_collection_permissions.required is none: no data is collected or transmitted."
       ],

@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Real Chromium, Edge and Firefox integrated flows compare every color and font row, clipboard text, bundled interface fonts, foreground-tab state, navigation reasons, screenshots, CSP and offline behavior.
+- Real Chromium, Edge and Firefox integrated flows compare every color and font row, clipboard text, bundled interface fonts, foreground-tab state, navigation reasons, screenshots, CSP and offline behavior. A real Fenix 162 emulator run passes 33/33 Android checks; its desktop-only manifest keys produce warnings, not install errors.
 - Store screenshots and promotional tiles are captured from real pixel and font picks on an offline demo page; strict release packaging and validation now require the media.
 
 ### Changed
@@ -21,6 +21,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - A picked 8-bit sRGB pixel no longer shows a gamut explanation unless one of its actual notation rows is out of gamut or gamut-mapped.
+- Selection-creating gestures keep their selection without activating the page on their ending click, late same-origin frames receive the picker, and navigation off no longer sends a disable notice to a replaced document.
 
 ## [0.1.0] - 2026-12-14
 

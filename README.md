@@ -85,7 +85,7 @@ node tools/build.mjs --target firefox-android
 web-ext run --target=firefox-android --source-dir=dist/firefox-android --adb-device <serial>
 ```
 
-`--target firefox-android` writes only the unpacked `dist/firefox-android/` tree: the Firefox manifest without `sidebar_action` and `commands`. It is never zipped and never submitted; AMO receives `dist/firefox.zip` for both applications.
+`--target firefox-android` writes only the unpacked `dist/firefox-android/` tree: the Firefox manifest without `sidebar_action` and `commands`. It is never zipped and never submitted; AMO receives `dist/firefox.zip` for both applications. The shared AMO manifest keeps those two desktop keys; on Fenix 162 they produce manifest **warnings, not install errors**, because Android supports neither key.
 
 To keep it installed, the file must be signed:
 

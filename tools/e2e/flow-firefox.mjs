@@ -807,7 +807,6 @@ let networkCollected = false;
 let consoleCollected = false;
 let originA = null;
 let originB = null;
-let crossOriginAt = 0;
 
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(TMP, { recursive: true });
@@ -1245,7 +1244,6 @@ try {
   // ── G9: cross-origin navigation and the off reason ────────────────────────────────────
   await step("G9", "cross-origin navigation turns the picker off and the sidebar shows a reason", async () => {
     await driver.switchToWindow(webHandle);
-    crossOriginAt = Date.now();
     await navigate(`${originB}/flow-other.html`);
     const info = await waitPanel(driver, (candidate) => candidate.state?.on === false && typeof candidate.state?.reason === "string" && candidate.state.reason.length > 0,
       "the sidebar to report off with a reason after the cross-origin navigation", 15_000);
@@ -1289,25 +1287,14 @@ try {
     check(nonLoopback.length === 0, `the fixture servers saw non-loopback Host headers: ${JSON.stringify(nonLoopback.slice(0, 6))}`);
     const cspViolations = messages.filter((entry) => entry.category === "CSP" || /content security policy/i.test(entry.message));
     check(cspViolations.length === 0, `CSP violations: ${JSON.stringify(cspViolations.slice(0, 6))}`);
+    // A replaced document must not receive a disable notice. Besides being unnecessary, that
+    // send used to make Firefox log an "uncaught exception" even though background caught it.
+    // Treat every script-error shape as fatal, including engine entries with isError false.
+    const errorReports = messages.filter((entry) => entry.isError || /javascript error|uncaught exception/i.test(entry.message));
+    check(errorReports.length === 0, `console errors: ${JSON.stringify(errorReports.slice(0, 8))}`);
     const relevantErrors = messages.filter((entry) => entry.isError && (String(entry.sourceName).startsWith(originA) || String(entry.sourceName).startsWith(originB) || String(entry.sourceName).startsWith(extBase) || /rosebutton/i.test(entry.message)));
     check(relevantErrors.length === 0, `page/extension console errors: ${JSON.stringify(relevantErrors.slice(0, 8))}`);
-    // Firefox 162 reports the *caught* tabs.sendMessage rejection ("Could not establish
-    // connection. Receiving end does not exist.") from the cross-origin navigation as a
-    // chrome-javascript "uncaught exception: Object { message }" console entry, with no source
-    // and isError false. It is not a page or extension script error; name it exactly instead of
-    // dropping it. A real page/extension error has a source or isError, so it cannot hide here.
-    const knownEngineReports = messages.filter((entry) =>
-      entry.category === "chrome javascript" &&
-      String(entry.sourceName ?? "") === "" &&
-      entry.isError === false &&
-      /uncaught exception: Object \{ message \}/.test(entry.message));
-    for (const entry of knownEngineReports) {
-      check(entry.at >= crossOriginAt, `an unexplained chrome-javascript message appeared before the cross-origin off path: ${JSON.stringify(entry)}`);
-    }
-    check(knownEngineReports.length <= 1, `the caught tabs.sendMessage rejection was reported ${knownEngineReports.length} times: ${JSON.stringify(knownEngineReports)}`);
-    const unexplained = messages.filter((entry) => !knownEngineReports.includes(entry) && (entry.isError || entry.category === "CSP" || /content security policy/i.test(entry.message) || String(entry.sourceName ?? "").startsWith(originA) || String(entry.sourceName ?? "").startsWith(originB) || String(entry.sourceName ?? "").startsWith(extBase) || /rosebutton/i.test(entry.message)));
-    check(unexplained.length === 0, `unexplained console messages: ${JSON.stringify(unexplained.slice(0, 8))}`);
-    return `${requests.length} http(s) requests observed, 0 from the extension, ${fixtureSeen.length} fixture requests; servers served ${served.length} loopback requests (${[...new Set(served.map((request) => request.path))].join(", ")}), 0 failures, 0 unexpected paths; ${messages.length} console messages: 0 CSP, 0 page/extension script errors, ${knownEngineReports.length} known Firefox chrome-javascript report(s) of the caught tabs.sendMessage rejection after the cross-origin off`;
+    return `${requests.length} http(s) requests observed, 0 from the extension, ${fixtureSeen.length} fixture requests; servers served ${served.length} loopback requests (${[...new Set(served.map((request) => request.path))].join(", ")}), 0 failures, 0 unexpected paths; ${messages.length} console messages: 0 CSP, 0 script errors`;
   });
 } catch (error) {
   fatal = error instanceof Error ? error.stack ?? error.message : String(error);
@@ -1340,7 +1327,6 @@ const evidence = {
   screenshots,
   network: { requests: networkRequests, servers: serversToClose.map((entry) => ({ port: entry.port, requests: entry.requests })) },
   console: consoleMessages,
-  knownConsoleReports: consoleMessages.filter((entry) => entry.category === "chrome javascript" && String(entry.sourceName ?? "") === "" && /uncaught exception: Object \{ message \}/.test(entry.message)),
   fatal,
 };
 await mkdir(FLOW, { recursive: true });
