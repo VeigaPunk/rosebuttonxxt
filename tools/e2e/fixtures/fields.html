@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rosebutton field and shadow-root fixture</title>
+<style>
+  html, body { margin: 0; padding: 0; background: rgb(255 255 255); }
+  #field, #area, #host { position: absolute; left: 40px; margin: 0; }
+  #field { top: 40px; width: 420px; height: 40px; box-sizing: border-box; font: 20px monospace; }
+  #area { top: 120px; width: 420px; height: 80px; box-sizing: border-box; font: italic 18px serif; resize: none; }
+  #host { top: 240px; width: 420px; }
+</style>
+</head>
+<body>
+<input id="field" value="Field text in a monospace input">
+<textarea id="area">Area text in an italic serif textarea</textarea>
+<div id="host"></div>
+<script>
+  const root = document.getElementById("host").attachShadow({ mode: "open" });
+  root.innerHTML = '<style>p { margin: 0; font: 24px/40px sans-serif; color: rgb(20 30 40); }</style><p id="inside">Shadow text in a sans-serif paragraph</p>';
+</script>
+</body>
+</html>

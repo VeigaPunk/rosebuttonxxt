@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rosebutton stylesheet fixture</title>
+<style>
+  /* The imported sheet lives in another directory and names its font file relative to itself. */
+  @import url("/nested/imported.css");
+  html, body { margin: 0; padding: 0; background: rgb(255 255 255); }
+  p { position: absolute; left: 40px; margin: 0; font-size: 28px; line-height: 40px; color: rgb(20 30 40); }
+  #imported { top: 60px; font-family: "RoseFixture Import", serif; }
+  #cross { top: 180px; font-family: "RoseFixture Cross", serif; }
+</style>
+<script>
+  // ?cross=<origin> names the other fixture origin: its sheet is readable by the browser,
+  // not by scripts of this page.
+  const cross = new URLSearchParams(location.search).get("cross");
+  if (cross) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `${cross}/cross.css`;
+    document.head.append(link);
+  }
+</script>
+</head>
+<body>
+<p id="imported">Imported sheet text uses the imported web font.</p>
+<p id="cross">Cross-origin sheet text uses the other origin's web font.</p>
+</body>
+</html>

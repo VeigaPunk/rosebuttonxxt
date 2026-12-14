@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rosebutton font fixture</title>
+<style>
+  @font-face {
+    font-family: "RoseFixture Sans";
+    src: url("/rose-fixture-sans.woff2") format("woff2");
+    font-display: block;
+  }
+  html, body { margin: 0; padding: 0; background: rgb(255 255 255); }
+  p { position: absolute; left: 40px; margin: 0; font-size: 28px; line-height: 40px; color: rgb(20 30 40); }
+  /* The first family does not exist; the browser must fall through to the fixture web font. */
+  #declared { top: 60px; font-family: "Missing Family Rose 9z", "RoseFixture Sans", monospace; }
+  #generic { top: 180px; font-family: serif; }
+</style>
+</head>
+<body>
+<p id="declared">Declared stack text falls back to the fixture web font.</p>
+<p id="generic">Generic serif text renders with the browser serif.</p>
+</body>
+</html>
