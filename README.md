@@ -1,5 +1,7 @@
 # rosebutton — fonts & colors
 
+**Latest release:** [github.com/VeigaPunk/rosebuttonxxt/releases/latest](https://github.com/VeigaPunk/rosebuttonxxt/releases/latest) — chrome.zip · edge.zip · firefox.zip
+
 rosebutton is a Manifest V3 browser extension for Chrome, Microsoft Edge and Firefox (desktop and Android). Turn it on for a tab, then click the page once: with text selected it reports the **font** that text uses, in every way a browser lets a font be defined; with nothing selected it reports the **color of the clicked pixel**, in every notation of the rosebutton color core.
 
 The extension is **fully offline**: it makes no network request, declares no host permissions, loads no remote code, and contains no analytics or telemetry. Its fonts and every other asset ship inside the package.
