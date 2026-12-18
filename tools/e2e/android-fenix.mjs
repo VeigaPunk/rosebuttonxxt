@@ -304,16 +304,28 @@ function tapNode(node, label) {
   adb(["shell", "input", "tap", String(node.x), String(node.y)]);
   return true;
 }
-async function tapUi(label, { id, text, contains = false, last = false, timeout = 10_000 } = {}) {
-  const node = await until(() => {
-    const matches = uiNodes().filter((entry) => {
-      if (id && entry["resource-id"] !== id) return false;
-      const value = entry.text || entry["content-desc"] || "";
-      if (text && (contains ? !value.includes(text) : value !== text)) return false;
-      return true;
-    });
-    return last ? matches.at(-1) : matches[0];
-  }, { timeout, interval: 400, label: `UI ${label}` });
+function findUiNode({ id, text, contains = false, last = false }) {
+  const matches = uiNodes().filter((entry) => {
+    if (id && entry["resource-id"] !== id) return false;
+    const value = entry.text || entry["content-desc"] || "";
+    if (text && (contains ? !value.includes(text) : value !== text)) return false;
+    return true;
+  });
+  return last ? matches.at(-1) : matches[0];
+}
+async function tapUi(label, { id, text, contains = false, last = false, timeout = 10_000, scroll = null } = {}) {
+  let node = null;
+  if (scroll) {
+    // Some Android builds add menu rows above the target (andypip's Fenix carries a
+    // VPN promo), pushing it below the fold where uiautomator cannot see it.
+    node = findUiNode({ id, text, contains, last });
+    for (let attempts = 0; !node && attempts < scroll; attempts += 1) {
+      adb(["shell", "input", "swipe", "270", "700", "270", "400", "300"]);
+      await sleep(600);
+      node = findUiNode({ id, text, contains, last });
+    }
+  }
+  node ??= await until(() => findUiNode({ id, text, contains, last }), { timeout, interval: 400, label: `UI ${label}` });
   return tapNode(node, label);
 }
 function dismissFirefoxDialog() {
@@ -337,7 +349,7 @@ async function completeOnboarding() {
 async function toggleFromExtensionsMenu() {
   await tapUi("browser menu", { text: "More options" });
   await sleep(350);
-  await tapUi("Extensions", { text: "Extensions" });
+  await tapUi("Extensions", { text: "Extensions", scroll: 3 });
   await sleep(350);
   // The collapsed menu's subtitle and the expanded action have the same text; the
   // action is the later row in the accessibility tree.

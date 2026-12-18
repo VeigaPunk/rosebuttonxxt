@@ -14,7 +14,7 @@ Both kinds are enforced by `validateListing()` (`tools/store-listing.mjs`) and `
 | Field | Value |
 | --- | --- |
 | Name | `rosebutton — fonts & colors` (27 characters; U+2014 em dash and `&` kept verbatim) |
-| Version | `0.1.0`, identical in `manifest.json`, `package.json` and `store/listing.json` |
+| Version | `0.1.1`, identical in `manifest.json`, `package.json` and `store/listing.json` |
 | Manifest description / store summary | `Click a page to get the font of the selected text, or the clicked pixel's color, in every notation. Works offline.` (114 characters) |
 | Language | English (`en-US`) |
 | Homepage | <https://github.com/VeigaPunk/rosebuttonxxt> |

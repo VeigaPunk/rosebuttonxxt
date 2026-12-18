@@ -1,7 +1,7 @@
 {
   "name": "rosebuttonxxt",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "rosebutton — fonts & colors: a browser extension for Chrome, Edge and Firefox that reports the font of the selected text or the color of the clicked pixel, in every notation, offline.",
   "scripts": {

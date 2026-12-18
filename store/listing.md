@@ -1,6 +1,6 @@
 # Store submission kit — rosebutton
 
-Version 0.1.0 · Last updated 2026-12-14 · Generated from `store/listing.json`.
+Version 0.1.1 · Last updated 2026-12-17 · Generated from `store/listing.json`.
 
 Edit `store/listing.json` and run `node tools/store-listing.mjs --write` to regenerate this file. `node tools/store-listing.mjs --check` fails when the two drift apart. Limits and their official sources are in [`store/REQUIREMENTS.md`](REQUIREMENTS.md).
 
@@ -209,8 +209,8 @@ The two screenshots are the font report and the pixel report at 1280×800. Chrom
 
 | Field | Value |
 | --- | --- |
-| Version | 0.1.0 |
-| Last updated | 2026-12-14 |
+| Version | 0.1.1 |
+| Last updated | 2026-12-17 |
 | Firefox gecko id | `rosebutton@rosebuttonxxt` |
 | Package limit | Chrome 2 GB · Edge has no documented byte limit · AMO 200 MB |
 
@@ -222,4 +222,4 @@ The two screenshots are the font report and the pixel report at 1280×800. Chrom
 - [ ] Chrome Web Store: name, manifest summary, detailed description, category Developer Tools, language, 128×128 icon, at least one 1280×800 screenshot, optional tiles, privacy practices, permission justifications, remote code = No, data collection none.
 - [ ] Microsoft Edge Add-ons: URL-free description, category Developer Tools, required 300×300 logo, screenshots, optional tiles, search terms, privacy page, notes for certification.
 - [ ] Firefox AMO: summary, description, category Web Development, MIT license, screenshots, reviewer notes, data collection `none`, gecko id `rosebutton@rosebuttonxxt`.
-- [ ] Version 0.1.0 is higher than every version already uploaded.
+- [ ] Version 0.1.1 is higher than every version already uploaded.

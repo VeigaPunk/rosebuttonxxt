@@ -45,7 +45,7 @@ All four show the same panel page, `src/panel.html`.
 
 ## Install (sideload)
 
-No store listing is live yet. Version 0.1.0 is in review at Microsoft Edge Add-ons and awaiting review at Firefox Add-ons (<https://addons.mozilla.org/firefox/addon/rosebutton-fonts-colors/> once approved); the Chrome Web Store item is a draft. [`store/SUBMISSIONS.md`](store/SUBMISSIONS.md) records what each store received. Until then, build the packages and load them yourself. Node.js 24 or newer is required for the tools.
+Version 0.1.0 is live at Microsoft Edge Add-ons (<https://microsoftedge.microsoft.com/addons/detail/rosebutton-fonts-colors/lhlgegeepahaenigijhonehlckjkomdp>) and Firefox Add-ons (<https://addons.mozilla.org/firefox/addon/rosebutton-fonts-colors/>). Version 0.1.1 packages are built and being submitted to those stores and the Chrome Web Store; the Chrome Web Store item stays a draft until its first submission is reviewed. [`store/SUBMISSIONS.md`](store/SUBMISSIONS.md) records what each store received. You can also build the packages and load them yourself; Node.js 24 or newer is required for the tools.
 
 ```sh
 npm run build

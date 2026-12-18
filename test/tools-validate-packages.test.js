@@ -29,11 +29,11 @@ function png(size) {
   return encodePng({ width: size, height: size, rgba });
 }
 
-function manifestFor(target = "chrome") {
+function manifestFor(target = "chrome", version = VERSION) {
   const manifest = {
     manifest_version: 3,
     name: NAME,
-    version: VERSION,
+    version,
     description: DESCRIPTION,
     minimum_chrome_version: "116",
     permissions: ["activeTab", "scripting", "storage", "sidePanel"],
@@ -67,9 +67,9 @@ function manifestFor(target = "chrome") {
   return manifest;
 }
 
-function filesFor(target = "chrome") {
+function filesFor(target = "chrome", version = VERSION) {
   const files = {
-    "manifest.json": Buffer.from(`${JSON.stringify(manifestFor(target), null, 2)}\n`),
+    "manifest.json": Buffer.from(`${JSON.stringify(manifestFor(target, version), null, 2)}\n`),
     "src/background.js": Buffer.from("export {};\n"),
     "src/panel.html": Buffer.from("<!doctype html><title>rosebutton</title><p>https://example.invalid/help</p><!-- https://example.invalid/comment --><script type=\"module\" src=\"./panel.js\"></script>\n"),
     "src/panel.js": Buffer.from("document.querySelector('p').textContent = 'https://example.invalid/display';\n// https://example.invalid/documentation\n/* eval('only a comment') */\n"),
@@ -308,11 +308,11 @@ function temporaryRoot(listing) {
   const root = mkdtempSync(path.join(tmpdir(), "rosebutton-tools-validate-"));
   mkdirSync(path.join(root, "store"), { recursive: true });
   writeFileSync(path.join(root, "package.json"), `${JSON.stringify({ version: listing.version })}\n`);
-  writeFileSync(path.join(root, "manifest.json"), `${JSON.stringify(manifestFor("chrome"), null, 2)}\n`);
+  writeFileSync(path.join(root, "manifest.json"), `${JSON.stringify(manifestFor("chrome", listing.version), null, 2)}\n`);
   writeFileSync(path.join(root, "store", "listing.json"), `${JSON.stringify(listing, null, 2)}\n`);
   const distDir = path.join(root, "dist");
   mkdirSync(distDir);
-  for (const target of TARGET_NAMES) writeFileSync(path.join(distDir, `${target}.zip`), zipOf(filesFor(target)));
+  for (const target of TARGET_NAMES) writeFileSync(path.join(distDir, `${target}.zip`), zipOf(filesFor(target, listing.version)));
   return { root, distDir };
 }
 

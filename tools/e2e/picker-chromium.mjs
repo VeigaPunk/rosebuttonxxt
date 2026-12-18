@@ -399,7 +399,9 @@ class Browser {
   static async launch({ name, scaleFactor = 1 }) {
     const profile = join(SCRATCH, `profile-${name}-${Date.now()}`);
     const args = [
-      "--headless=new",
+      // RBX_HEADED=1 renders the real window on the X display so a recorder can capture it;
+      // the check steps are identical either way.
+      ...(process.env.RBX_HEADED === "1" ? [] : ["--headless=new"]),
       "--remote-debugging-pipe",
       "--enable-unsafe-extension-debugging",
       `--user-data-dir=${profile}`,
