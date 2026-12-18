@@ -38,6 +38,48 @@ function short(color, withAlpha) {
 const NAME_BY_VALUE = new Map();
 for (const [name, value] of Object.entries(colorsNamed)) if (!NAME_BY_VALUE.has(value)) NAME_BY_VALUE.set(value, name);
 
+/** #RGB, #RGBA, #RRGGBB, #RRGGBBAA as 8-bit channels (the shape regex already matched). */
+function hexColor(text, digits) {
+  const value = parseInt(text.slice(1), 16);
+  if (digits === 3) {
+    return {
+      space: "rgb",
+      coordinates: [((value >> 8) & 15) * 17 / 255, ((value >> 4) & 15) * 17 / 255, (value & 15) * 17 / 255],
+      alpha: 1,
+    };
+  }
+  if (digits === 4) {
+    return {
+      space: "rgb",
+      coordinates: [
+        ((value >> 12) & 15) * 17 / 255, ((value >> 8) & 15) * 17 / 255, ((value >> 4) & 15) * 17 / 255,
+      ],
+      alpha: (value & 15) * 17 / 255,
+    };
+  }
+  if (digits === 6) {
+    return {
+      space: "rgb",
+      coordinates: [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255],
+      alpha: 1,
+    };
+  }
+  return {
+    space: "rgb",
+    coordinates: [((value >> 24) & 255) / 255, ((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255],
+    alpha: (value & 255) / 255,
+  };
+}
+
+/** CSS named colors and `transparent` (lowercase key lookup; other words are not colors). */
+function namedColor(text) {
+  const name = text.toLowerCase();
+  if (name === "transparent") return { space: "rgb", coordinates: [0, 0, 0], alpha: 0 };
+  if (!Object.hasOwn(colorsNamed, name)) return undefined;
+  const value = colorsNamed[name];
+  return { space: "rgb", coordinates: [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255], alpha: 1 };
+}
+
 /** Modern CSS syntax in a cylindrical sRGB space, from the gamut-mapped color. */
 function cylindrical(fn, color) {
   const [h, x, y] = coords({ space: "rgb", coordinates: displayRgb(color), alpha: 1 }, fn);
@@ -46,16 +88,16 @@ function cylindrical(fn, color) {
 
 export const srgbEntries = [
   { id: "hex3", label: "#RGB (nearest 12-bit)", family: FAMILY, familyId: FAMILY_ID, gamut: "rgb",
-    parse: (text) => cssOf(text, /^#[0-9a-f]{3}$/i, "rgb"),
+    parse: (text) => (/^#[0-9a-f]{3}$/i.test(text) ? hexColor(text, 3) : undefined),
     format: (color) => short(color, false) },
   { id: "hex4", label: "#RGBA (nearest 16-bit)", family: FAMILY, familyId: FAMILY_ID, gamut: "rgb",
-    parse: (text) => cssOf(text, /^#[0-9a-f]{4}$/i, "rgb"),
+    parse: (text) => (/^#[0-9a-f]{4}$/i.test(text) ? hexColor(text, 4) : undefined),
     format: (color) => short(color, true) },
   { id: "hex6", label: "#RRGGBB", family: FAMILY, familyId: FAMILY_ID, gamut: "rgb",
-    parse: (text) => cssOf(text, /^#[0-9a-f]{6}$/i, "rgb"),
+    parse: (text) => (/^#[0-9a-f]{6}$/i.test(text) ? hexColor(text, 6) : undefined),
     format: (color) => `#${hex6(color)}` },
   { id: "hex8", label: "#RRGGBBAA", family: FAMILY, familyId: FAMILY_ID, gamut: "rgb",
-    parse: (text) => cssOf(text, /^#[0-9a-f]{8}$/i, "rgb"),
+    parse: (text) => (/^#[0-9a-f]{8}$/i.test(text) ? hexColor(text, 8) : undefined),
     format: (color) => `#${hex6(color)}${byte(alpha8(color))}` },
   { id: "rgb", label: "rgb() modern", family: FAMILY, familyId: FAMILY_ID, gamut: "rgb",
     parse: (text) => rgbClamped(text, /^rgba?\([^,]*\)$/i),
@@ -66,7 +108,7 @@ export const srgbEntries = [
       ? `rgb(${rgb8(color).join(", ")})`
       : `rgba(${rgb8(color).join(", ")}, ${num(color.alpha ?? 0)})` },
   { id: "named", label: "CSS named color (exact match)", family: FAMILY, familyId: FAMILY_ID, gamut: "rgb",
-    parse: (text) => cssOf(text, /^[a-z]+$/i, "rgb"),
+    parse: (text) => (/^[a-z]+$/i.test(text) ? namedColor(text) : undefined),
     format: (color) => {
       const [r, g, b] = rgb8(color);
       return color.alpha === 1 ? NAME_BY_VALUE.get((r << 16) | (g << 8) | b) ?? "" : "";

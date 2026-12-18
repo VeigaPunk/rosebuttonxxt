@@ -14,6 +14,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The color core's vendored Culori 4.0.2 module is tree-shaken to the color modes and exports the extension actually uses (133.6 KB → 73.0 KB, −45%), shrinking each store ZIP by 11.9 KB; reporting a color is 2–11× faster (widest gamuts most), hex and CSS named color parsing 6–15× faster and nearest CSS name 1.8–2× faster, with the same 43 notation rows and text.
 - The panel refreshes `rbx:get-state` on tab activation and window focus, and places hex, `rgb()`, `hsl()`, `oklch()`, the `font` shorthand, `font-family`, size and weight in a compact most-used section above the folded complete families.
 - Firefox documentation now states that every navigation ends the picker grant. Firefox for Android has no shortcut; turning on stays on the page and a pick opens or raises the report tab.
 - Empty rows use one consistent disabled/not-applicable treatment across all 43 color and 70 font rows, and long declaration, `@font-face` and `FontFace` values use readable blocks without changing copied text.
