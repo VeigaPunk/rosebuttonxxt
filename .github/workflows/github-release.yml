@@ -1,0 +1,42 @@
+name: GitHub release
+
+# Publishes the version that .github/github-release.json names as a GitHub release, with the packages that a run of
+# release.yml built, checked and uploaded. Every file must match its checksum. No store is contacted here.
+# To publish a newer version, change the JSON on main, or run this by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: [.github/github-release.json]
+  workflow_dispatch:
+
+concurrency:
+  group: github-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the packages together
+        run: |
+          set -euo pipefail
+          get() { jq -er ".$1" .github/github-release.json; }
+          tag=$(get tag)
+          if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is already published"; exit 0; fi
+          gh run download "$(get run)" --name "$(get artifact)" --dir built
+          files=()
+          while IFS=$'\t' read -r name sum; do
+            echo "$sum  built/$name" | sha256sum --check -
+            files+=("built/$name")
+          done < <(jq -er '.files[] | [.name, .sha256] | @tsv' .github/github-release.json)
+          get notes > notes.md
+          gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "$(get title)" --notes-file notes.md --latest

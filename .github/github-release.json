@@ -1,0 +1,29 @@
+{
+  "tag": "v0.1.2",
+  "title": "rosebuttonxxt 0.1.2 (browser extension)",
+  "run": 52818205705,
+  "artifact": "rosebutton-extension",
+  "notes": "# rosebuttonxxt (browser extension)\n\nThe packages of **rosebutton — fonts & colors** for Chrome, Microsoft Edge, Firefox and Firefox for Android (Chrome and Edge 116, Firefox 140, Firefox for Android 142 or newer). `chrome.zip` and `edge.zip` are for **Load unpacked** after you unzip them; the stores update on their own schedule.\n\n## What is new\n\n- A picked pixel is only reported when the tab you clicked is still in front, so switching tabs can no longer report another tab's color.\n- Escape and the panel's switch turn the picker off at once, and an older pick never replaces a newer one.\n- While the picker is on, links and buttons no longer react to the keyboard or a screen reader either.\n- Selecting more than 120 characters no longer says that only a part was measured when all of it was.\n- When the picker cannot be turned on or off, the panel says why, in red, and keeps the last known state.\n- Pages with many embedded fonts no longer fail with a storage error.\n- Picking a pixel uses less memory, and removed frames are let go.\n- Screen readers announce the picker's messages and its switch, and the panel keeps the keyboard focus when you come back to it.\n- On Firefox for Android the panel explains the menu that is really there.\n\nSHA-256:\n- `chrome.zip`: `0cfc7208692480dc5ae8c540b9f89b1df3b053639d3f91dfc92d5d14ed1cade2`\n- `edge.zip`: `0cfc7208692480dc5ae8c540b9f89b1df3b053639d3f91dfc92d5d14ed1cade2`\n- `firefox.zip`: `56ab18122f457fe5b3c8c7b4c52f3188f04ca1edab0c65ade3dc1047cb74c058`\n- `release.json`: `383c4021e62c616296c7551f0fefdef97a6838e01a87e130cdbe9e81886d483e`\n- `SHA256SUMS`: `4dd4c23e9fa12b5ad20c130d5a9b8cfd78062a7d6804e1cde164be8f5084f78e`\n",
+  "files": [
+    {
+      "name": "chrome.zip",
+      "sha256": "0cfc7208692480dc5ae8c540b9f89b1df3b053639d3f91dfc92d5d14ed1cade2"
+    },
+    {
+      "name": "edge.zip",
+      "sha256": "0cfc7208692480dc5ae8c540b9f89b1df3b053639d3f91dfc92d5d14ed1cade2"
+    },
+    {
+      "name": "firefox.zip",
+      "sha256": "56ab18122f457fe5b3c8c7b4c52f3188f04ca1edab0c65ade3dc1047cb74c058"
+    },
+    {
+      "name": "release.json",
+      "sha256": "383c4021e62c616296c7551f0fefdef97a6838e01a87e130cdbe9e81886d483e"
+    },
+    {
+      "name": "SHA256SUMS",
+      "sha256": "4dd4c23e9fa12b5ad20c130d5a9b8cfd78062a7d6804e1cde164be8f5084f78e"
+    }
+  ]
+}
