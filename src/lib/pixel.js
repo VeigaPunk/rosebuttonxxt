@@ -177,7 +177,7 @@ function readPngDataUrl(dataUrl) {
  * Reads the decoded bitmap into RGBA bytes. OffscreenCanvas is the fast path; a DOM canvas is
  * used where it does not exist or gives no 2D context.
  */
-function readPixels(bitmap, width, height) {
+function canvasContext(width, height) {
   let context = null;
   if (typeof OffscreenCanvas === "function") {
     try {
@@ -205,6 +205,11 @@ function readPixels(bitmap, width, height) {
       throw new Error(`${CANNOT_DECODE}this browser cannot read image pixels.`);
     }
   }
+  return context;
+}
+
+function readPixels(bitmap, width, height) {
+  const context = canvasContext(width, height);
   context.drawImage(bitmap, 0, 0);
   const image = context.getImageData(0, 0, width, height);
   if (!image || image.data.length !== width * height * 4) {
@@ -213,14 +218,18 @@ function readPixels(bitmap, width, height) {
   return image.data;
 }
 
-/**
- * Decodes a `data:image/png;base64,` screenshot without a network request and returns its RGBA
- * pixels in row-major order.
- *
- * @param {string} dataUrl The screenshot data URL.
- * @returns {Promise<{ width: number, height: number, data: Uint8ClampedArray }>}
- */
-export async function decodeCapturedPng(dataUrl) {
+function readPixel(bitmap, x, y) {
+  const context = canvasContext(1, 1);
+  context.drawImage(bitmap, x, y, 1, 1, 0, 0, 1, 1);
+  const image = context.getImageData(0, 0, 1, 1);
+  if (!image || image.data.length !== 4) {
+    throw new Error(`${CANNOT_DECODE}the image pixels could not be read.`);
+  }
+  return image.data;
+}
+
+/** Decodes a PNG data URL into a bitmap; the caller closes it. */
+async function decodePngBitmap(dataUrl) {
   const bytes = readPngDataUrl(dataUrl);
   if (typeof createImageBitmap !== "function") {
     throw new Error(`${CANNOT_DECODE}this browser cannot decode images.`);
@@ -235,14 +244,28 @@ export async function decodeCapturedPng(dataUrl) {
   } catch {
     throw new Error(`${CANNOT_DECODE}the PNG could not be read.`);
   }
+  const width = bitmap?.width;
+  const height = bitmap?.height;
+  if (
+    !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0
+  ) {
+    if (typeof bitmap?.close === "function") bitmap.close();
+    throw new Error(`${CANNOT_DECODE}the decoded image has no pixels.`);
+  }
+  return bitmap;
+}
+
+/**
+ * Decodes a `data:image/png;base64,` screenshot without a network request and returns its RGBA
+ * pixels in row-major order.
+ *
+ * @param {string} dataUrl The screenshot data URL.
+ * @returns {Promise<{ width: number, height: number, data: Uint8ClampedArray }>}
+ */
+export async function decodeCapturedPng(dataUrl) {
+  const bitmap = await decodePngBitmap(dataUrl);
   try {
-    const width = bitmap?.width;
-    const height = bitmap?.height;
-    if (
-      !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0
-    ) {
-      throw new Error(`${CANNOT_DECODE}the decoded image has no pixels.`);
-    }
+    const { width, height } = bitmap;
     return { width, height, data: readPixels(bitmap, width, height) };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith(CANNOT_DECODE)) throw error;
@@ -263,22 +286,32 @@ export async function decodeCapturedPng(dataUrl) {
  *   device: Point, scale: number }>}
  */
 export async function sampleCapturedPixel(dataUrl, pick, options = {}) {
-  const shot = await decodeCapturedPng(dataUrl);
-  const mapping = mapScreenshotPoint(
-    pick?.point,
-    pick?.viewport,
-    shot,
-    pick?.dpr,
-    pick?.visualScale,
-    options,
-  );
-  if (!mapping.ok) throw new Error(mapping.message);
-  const { x, y } = mapping.device;
-  const offset = (y * shot.width + x) * 4;
-  return {
-    rgba: [shot.data[offset], shot.data[offset + 1], shot.data[offset + 2], shot.data[offset + 3]],
-    point: { x: pick.point.x, y: pick.point.y },
-    device: mapping.device,
-    scale: mapping.scale,
-  };
+  const bitmap = await decodePngBitmap(dataUrl);
+  try {
+    const mapping = mapScreenshotPoint(
+      pick?.point,
+      pick?.viewport,
+      { width: bitmap.width, height: bitmap.height },
+      pick?.dpr,
+      pick?.visualScale,
+      options,
+    );
+    if (!mapping.ok) throw new Error(mapping.message);
+    const { x, y } = mapping.device;
+    let pixel;
+    try {
+      pixel = readPixel(bitmap, x, y);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith(CANNOT_DECODE)) throw error;
+      throw new Error(`${CANNOT_DECODE}the image pixels could not be read.`);
+    }
+    return {
+      rgba: [pixel[0], pixel[1], pixel[2], pixel[3]],
+      point: { x: pick.point.x, y: pick.point.y },
+      device: mapping.device,
+      scale: mapping.scale,
+    };
+  } finally {
+    if (typeof bitmap?.close === "function") bitmap.close();
+  }
 }

@@ -147,3 +147,163 @@ test("a pick from an off tab is refused and cannot overwrite rbx:last", async ()
   assert.equal(session[KEY.LAST], undefined);
   assert.equal(calls.length, 0);
 });
+
+test("oversized font reports fail with a readable reason instead of a storage quota error", async () => {
+  const { api, session, request } = fixture();
+  let lastWrites = 0;
+  api.storage.session.set = async (values) => {
+    if (values[KEY.LAST]) {
+      lastWrites += 1;
+      // Any real quota error is only acceptable if it happens on a tiny error record, never here.
+      assert.ok(JSON.stringify(values[KEY.LAST]).length < 1024);
+      session[KEY.LAST] = values[KEY.LAST];
+    }
+  };
+  const background = createBackground(api, { now: () => 10 });
+  await background.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const report = { text: "x".repeat(1024 * 1024 + 100), chars: 1024 * 1024 + 100, truncated: false, runs: [], notes: [] };
+  const reply = await request({ type: MSG.PICK, kind: "font", report });
+  assert.equal(reply.ok, false);
+  assert.equal(reply.message, "The font report is too large to save. Select less text and click again.");
+  assert.equal(lastWrites, 1);
+  assert.equal(session[KEY.LAST].message, reply.message);
+});
+
+test("a pixel pick re-checks the live tab before and after capture", async () => {
+  // Not in front at the live read: no capture at all.
+  const before = fixture();
+  let active = false;
+  before.api.tabs.get = async () => ({ id: 1, windowId: 3, active });
+  const bgBefore = createBackground(before.api, { now: () => 1 });
+  await bgBefore.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const replyBefore = await before.request(pick);
+  assert.equal(replyBefore.ok, false);
+  assert.match(replyBefore.message, /not in front/);
+  assert.equal(before.calls.length, 0);
+
+  // Active when queued, switches away while captureVisibleTab encodes: never sampled.
+  const during = fixture();
+  active = true;
+  let sampled = false;
+  during.api.tabs.get = async () => ({ id: 1, windowId: 3, active });
+  during.api.tabs.captureVisibleTab = async () => {
+    active = false;
+    return "data:image/png;base64,Zml4dHVyZQ==";
+  };
+  const bgDuring = createBackground(during.api, {
+    async samplePixel() { sampled = true; return { rgba: [1, 2, 3, 255], point, device: { x: 0, y: 0 }, scale: 2 }; },
+  });
+  await bgDuring.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const replyDuring = await during.request(pick);
+  assert.equal(replyDuring.ok, false);
+  assert.match(replyDuring.message, /this tab is not in front any more/);
+  assert.equal(sampled, false);
+  assert.equal(during.session[KEY.LAST].message, replyDuring.message);
+});
+
+test("turning the picker off is not queued behind an in-flight pixel capture", async () => {
+  const { api, session, request } = fixture();
+  let releaseCapture;
+  const gate = new Promise((resolve) => { releaseCapture = resolve; });
+  let captures = 0;
+  api.tabs.captureVisibleTab = async () => {
+    captures += 1;
+    if (captures === 1) await gate;
+    return "data:image/png;base64,Zml4dHVyZQ==";
+  };
+  const background = createBackground(api, {
+    async samplePixel(_data, message) {
+      return { rgba: [1, 2, 3, 255], point: message.point, device: { x: 0, y: 0 }, scale: 2 };
+    },
+  });
+  await background.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const first = request(pick);
+  // Let the first pick reach captureVisibleTab.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(captures, 1);
+
+  const off = await Promise.race([
+    request({ type: MSG.PICKER_OFF }),
+    new Promise((resolve) => setTimeout(() => resolve("timed out"), 200)),
+  ]);
+  assert.deepEqual(off, { ok: true });
+  assert.equal((await background.stateForTab(1)).on, false);
+
+  // Picker turned back on for another tab (or re-enabled): keep second pick on tab 1 off state.
+  releaseCapture();
+  const firstReply = await first;
+  assert.equal(firstReply.ok, true, "the click was accepted while the tab was on");
+  assert.equal(session[KEY.LAST].kind, "pixel");
+});
+
+test("an older slow pixel pick never replaces a newer result", async () => {
+  const { api, session, request } = fixture();
+  let releaseCapture;
+  const gate = new Promise((resolve) => { releaseCapture = resolve; });
+  api.tabs.captureVisibleTab = async () => {
+    await gate;
+    return "data:image/png;base64,Zml4dHVyZQ==";
+  };
+  const background = createBackground(api, {
+    now: () => 555,
+    async samplePixel(_data, message) {
+      return { rgba: [1, 2, 3, 255], point: message.point, device: { x: 0, y: 0 }, scale: 2 };
+    },
+  });
+  await background.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const slowPixel = request(pick);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const fontReply = await request({ type: MSG.PICK, kind: "font", report: { text: "Rose", chars: 4, truncated: false, runs: [], notes: [] } });
+  assert.equal(fontReply.ok, true);
+  releaseCapture();
+  const pixelReply = await slowPixel;
+  assert.equal(pixelReply.ok, true, "the older pick still replies to its caller");
+  assert.equal(session[KEY.LAST].kind, "font");
+  assert.equal(session[KEY.LAST].report.text, "Rose");
+});
+
+test("two pixel picks of one tab keep click order even if the first decodes slowly", async () => {
+  const { api, session, request } = fixture();
+  let releaseFirstSample;
+  const gate = new Promise((resolve) => { releaseFirstSample = resolve; });
+  let samples = 0;
+  api.tabs.captureVisibleTab = async () => "data:image/png;base64,Zml4dHVyZQ==";
+  const background = createBackground(api, {
+    now: () => 600,
+    async samplePixel(_data, message) {
+      samples += 1;
+      if (samples === 1) await gate;
+      return { rgba: [1, 2, 3, 255], point: message.point, device: { x: 0, y: 0 }, scale: 2 };
+    },
+  });
+  await background.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const first = request(pick);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const secondPick = { ...pick, point: { x: 40, y: 50 } };
+  const second = request(secondPick);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(samples, 1, "the second capture waits for the first tab pick");
+  releaseFirstSample();
+  await Promise.all([first, second]);
+  assert.deepEqual(session[KEY.LAST].point, secondPick.point);
+});
+
+test("a pick whose page is left while its pixels are captured reports nothing", async () => {
+  const { api, session, request } = fixture();
+  let sampled = false;
+  let loading;
+  api.tabs.onUpdated = { addListener(listener) { loading = () => listener(1, { status: "loading" }, { id: 1, windowId: 3 }); } };
+  api.tabs.captureVisibleTab = async () => {
+    loading();
+    return "data:image/png;base64,Zml4dHVyZQ==";
+  };
+  const background = createBackground(api, {
+    async samplePixel() { sampled = true; return { rgba: [1, 2, 3, 255], point: pick.point, device: { x: 0, y: 0 }, scale: 2 }; },
+  });
+  await background.toggle({ id: 1, windowId: 3, url: "https://one.test/" });
+  const reply = await request(pick);
+  assert.equal(reply.ok, false);
+  assert.match(reply.message, /the page changed/);
+  assert.equal(sampled, false);
+  assert.equal(session[KEY.LAST], undefined);
+});

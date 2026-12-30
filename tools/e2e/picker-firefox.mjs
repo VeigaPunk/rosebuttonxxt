@@ -1858,7 +1858,7 @@ try {
     await navigate(`${originB.url}/navigated.html`);
     await waitState((value) => value.state?.on === false, "the picker to turn off after cross-origin navigation", 15_000);
     const refused = await setOn(true);
-    check("rbx:set-on true without a grant stays off and says how to turn it on", refused?.on === false && /cannot read this page/i.test(refused.reason ?? "") && /toolbar button/i.test(refused.reason ?? ""), JSON.stringify(refused));
+    check("rbx:set-on true without a grant stays off and says how to turn it on", refused?.on === false && /cannot read this page|loaded another page/i.test(refused.reason ?? "") && /toolbar button/i.test(refused.reason ?? ""), JSON.stringify(refused));
   }
 
   async function commandSuite() {

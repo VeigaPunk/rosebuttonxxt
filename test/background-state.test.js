@@ -158,6 +158,29 @@ test("a refused re-injection clears badge and persisted on state", async () => {
   assert.ok(api.calls.some(([name, value]) => name === "badge" && value.text === ""));
 });
 
+test("panel switch on after a navigation keeps the navigation reason when injection fails", async () => {
+  const api = fakeApi();
+  const background = createBackground(api);
+  const sender = { tab: { id: 7, windowId: 2, active: true, url: "https://one.test/b" } };
+  await background.toggle({ id: 7, windowId: 2, url: "https://one.test/a" });
+  api.scripting.executeScript = async () => { throw new Error("Missing host permission for the tab"); };
+  api.events.updated.emit(7, { status: "complete" }, { id: 7, windowId: 2, url: "https://one.test/b" });
+  assert.equal((await background.stateForTab(7)).reason, navigationReason());
+
+  const refused = await request(api, { type: MSG.SET_ON, on: true }, sender);
+  assert.equal(refused.on, false);
+  assert.equal(refused.reason, navigationReason());
+  assert.doesNotMatch(refused.reason, /cannot read this page/i);
+
+  // Cross-origin navigation keeps its own reason (and toolbar hint) too.
+  api.events.updated.emit(7, { url: "https://two.test/" }, { id: 7, windowId: 2, url: "https://two.test/" });
+  const crossReason = navigationReason(turnOnHint("sidePanel"));
+  assert.equal((await background.stateForTab(7)).reason, crossReason);
+  const refusedCross = await request(api, { type: MSG.SET_ON, on: true }, sender);
+  assert.equal(refusedCross.reason, crossReason);
+  assert.match(refusedCross.reason, /toolbar button/i);
+});
+
 test("a session state restores reasons, origins, targets and the panel tab", async () => {
   const reason = "Rosebutton turned off when this tab loaded another page.";
   const initialSession = {

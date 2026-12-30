@@ -79,12 +79,16 @@ export function createBackground(api, options = {}) {
   // across a suspended worker or event page, kept in the same value so that every change
   // the panel has to show (a new reason included) reaches its storage listener.
   const onTabs = new Set();
+  const loads = new Map(); // tabId → pages it began to load since this worker started: a pick checks that its page is still there
   const reasons = new Map(); // tabId → why it is off, in user words
   const origins = new Map(); // tabId → origin the grant was given for
   const targets = new Map(); // windowId → tab the toolbar button last acted on
   let panelTab = null; // the panel page's own tab, where the surface is a tab
   let restoring = null;
   let queue = Promise.resolve();
+  let pickSeq = 0;
+  let storedPickSeq = 0;
+  const pixelTails = new Map(); // tabId → tail promise of that tab's pixel picks
 
   /** One operation at a time: toggles, navigations and picks never interleave. */
   function serialize(operation) {
@@ -181,7 +185,12 @@ export function createBackground(api, options = {}) {
     try {
       await inject(tab);
     } catch (error) {
-      await setOff(tab.id, injectionReason(error, hint), { notify: false });
+      // After a navigation ended the grant, flipping the switch cannot re-grant access:
+      // keep the accurate navigation reason rather than blaming protected pages.
+      const previous = reasons.get(tab.id);
+      const navReason = navigationReason(hint);
+      const reason = previous === navReason ? previous : injectionReason(error, hint);
+      await setOff(tab.id, reason, { notify: false });
     }
     return stateForTab(tab.id);
   }
@@ -264,45 +273,110 @@ export function createBackground(api, options = {}) {
     }
   }
 
-  async function publishPick(message, sender) {
-    const tabId = sender?.tab?.id;
-    if (!Number.isInteger(tabId) || !onTabs.has(tabId)) {
-      return { ok: false, message: `Rosebutton is off in this tab. ${hint}` };
-    }
-    const tool = message.kind === "font" ? "font" : "pixel";
-    try {
-      let result;
-      if (message.kind === "font") {
-        const report = message.report;
-        if (!report || typeof report !== "object" || !Array.isArray(report.runs)) {
-          throw new Error("The picker sent no font report. Click again.");
-        }
-        result = { kind: "font", at: now(), report };
-      } else if (message.kind === "pixel") {
-        if (message.error) throw new Error(String(message.error));
-        if (sender.tab.active === false) {
-          throw new Error("Cannot determine: this tab is not in front any more, so its pixels cannot be captured. Click again.");
-        }
-        const dataUrl = await captureVisibleTab(api, sender.tab.windowId);
-        const sample = await samplePixel(dataUrl, message, {
-          // Fenix's captureVisibleTab can be taller than the layout viewport, with
-          // page pixel (0,0) still at the bitmap origin. Other engines stay strict.
-          allowExtraHeight: api.isFirefox && api.surface === "tab",
-        });
-        result = { kind: "pixel", at: now(), ...sample };
-      } else {
-        throw new Error("The picker sent an unknown report type. Click again.");
-      }
+  async function storePick(result, seq) {
+    // An older pick that finished late must never replace a newer result.
+    if (seq >= storedPickSeq) {
+      storedPickSeq = seq;
       await api.storage.session.set({ [KEY.LAST]: result });
       await raiseTabPanel();
+    }
+  }
+
+  async function publishFontPick(message, sender, seq) {
+    const tabId = sender?.tab?.id;
+    const tool = message.kind === "font" ? "font" : "pixel";
+    try {
+      if (!Number.isInteger(tabId) || !onTabs.has(tabId)) {
+        return { ok: false, message: `Rosebutton is off in this tab. ${hint}` };
+      }
+      if (message.kind !== "font") throw new Error("The picker sent an unknown report type. Click again.");
+      const report = message.report;
+      if (!report || typeof report !== "object" || !Array.isArray(report.runs)) {
+        throw new Error("The picker sent no font report. Click again.");
+      }
+      const result = { kind: "font", at: now(), report };
+      if (JSON.stringify(result).length > 1024 * 1024) {
+        throw new Error("The font report is too large to save. Select less text and click again.");
+      }
+      await storePick(result, seq);
       return { ok: true, result };
     } catch (error) {
       const messageText = errorText(error) || "Rosebutton could not read this click. Try again.";
       const result = { kind: "error", at: now(), tool, message: messageText };
-      await api.storage.session.set({ [KEY.LAST]: result });
-      await raiseTabPanel();
+      await storePick(result, seq);
       return { ok: false, message: messageText };
     }
+  }
+
+  async function publishPixelPick(message, sender, seq, page) {
+    const tabId = sender.tab.id;
+    // The click belongs to the page it was made on: once that page is gone, it reports nothing.
+    const gone = () => ((loads.get(tabId) || 0) === page ? null
+      : { ok: false, message: "Cannot determine: the page changed before its pixels were captured. Click again." });
+    if (!onTabs.has(tabId)) {
+      return { ok: false, message: `Rosebutton is off in this tab. ${hint}` };
+    }
+    const notInFront = "Cannot determine: this tab is not in front any more, so its pixels cannot be captured. Click again.";
+    try {
+      if (message.error) throw new Error(String(message.error));
+      if (sender.tab.active === false) throw new Error(notInFront);
+      // Re-check the live tab, not the snapshot in `sender`: a queued pick can outlive
+      // the user switching to another tab in the same window.
+      const live = await api.tabs.get(tabId).catch(() => null);
+      if (!live || live.active !== true) throw new Error(notInFront);
+      const dataUrl = await captureVisibleTab(api, live.windowId);
+      const stillLive = await api.tabs.get(tabId).catch(() => null);
+      const left = gone();
+      if (left) return left;
+      if (!stillLive || stillLive.active !== true) throw new Error(notInFront);
+      const sample = await samplePixel(dataUrl, message, {
+        // Fenix's captureVisibleTab can be taller than the layout viewport, with
+        // page pixel (0,0) still at the bitmap origin. Other engines stay strict.
+        allowExtraHeight: api.isFirefox && api.surface === "tab",
+      });
+      const result = { kind: "pixel", at: now(), ...sample };
+      return await serialize(async () => {
+        await restore();
+        const why = gone();
+        if (why) return why;
+        await storePick(result, seq);
+        return { ok: true, result };
+      });
+    } catch (error) {
+      const messageText = errorText(error) || "Rosebutton could not read this click. Try again.";
+      const result = { kind: "error", at: now(), tool: "pixel", message: messageText };
+      return serialize(async () => {
+        await restore();
+        const why = gone();
+        if (why) return why;
+        await storePick(result, seq);
+        return { ok: false, message: messageText };
+      });
+    }
+  }
+
+  async function publishPick(message, sender) {
+    await restore();
+    const tabId = sender?.tab?.id;
+    if (!Number.isInteger(tabId) || !onTabs.has(tabId)) {
+      return { ok: false, message: `Rosebutton is off in this tab. ${hint}` };
+    }
+    const seq = ++pickSeq;
+    if (message.kind !== "pixel") {
+      return serialize(() => publishFontPick(message, sender, seq));
+    }
+    // Pixel captures (and their rate-limit sleeps and decoding) run outside the state
+    // queue so Esc or the panel switch turns the picker off immediately. Pixel picks
+    // of one tab stay in click order.
+    const previous = pixelTails.get(tabId) || Promise.resolve();
+    const page = loads.get(tabId) || 0;
+    const run = previous.then(() => publishPixelPick(message, sender, seq, page));
+    const tail = run.catch(() => undefined);
+    pixelTails.set(tabId, tail);
+    void tail.then(() => {
+      if (pixelTails.get(tabId) === tail) pixelTails.delete(tabId);
+    });
+    return run;
   }
 
   api.action.onClicked?.addListener(onAction);
@@ -313,6 +387,7 @@ export function createBackground(api, options = {}) {
 
   api.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {
     if (!changeInfo.url && !changeInfo.status) return;
+    if (changeInfo.status === "loading") loads.set(tabId, (loads.get(tabId) || 0) + 1);
     void serialize(async () => {
       await restore();
       if (tabId === panelTab && changeInfo.status === "loading") {
@@ -346,6 +421,7 @@ export function createBackground(api, options = {}) {
       onTabs.delete(tabId);
       origins.delete(tabId);
       reasons.delete(tabId);
+      loads.delete(tabId);
       if (panelTab === tabId) panelTab = null;
       for (const [windowId, target] of targets) if (target === tabId) targets.delete(windowId);
       await publishState();
@@ -356,6 +432,12 @@ export function createBackground(api, options = {}) {
     const message = raw && typeof raw === "object" ? raw : {};
     const handled = [MSG.GET_STATE, MSG.SET_ON, MSG.PICK, MSG.PICKER_OFF];
     if (!handled.includes(message.type)) return false;
+    if (message.type === MSG.PICK) {
+      void publishPick(message, sender).then(sendResponse, (error) => {
+        sendResponse({ ok: false, message: errorText(error) });
+      });
+      return true;
+    }
     void serialize(async () => {
       await restore();
       switch (message.type) {
@@ -369,8 +451,6 @@ export function createBackground(api, options = {}) {
           if (message.on === true) return onTabs.has(tab.id) ? stateForTab(tab.id) : enable(tab);
           return disable(tab.id);
         }
-        case MSG.PICK:
-          return publishPick(message, sender);
         default: {
           // rbx:picker-off — Esc pressed in the page.
           const tabId = sender?.tab?.id;

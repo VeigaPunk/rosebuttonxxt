@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-30
+
+### Changed
+
+- Sampling a pixel reads only that pixel instead of copying the whole screenshot, and pixel captures no longer hold up the picker's switch.
+- Font reports leave out fonts that the page embeds as very long `data:` addresses, and list the first 32 `@font-face` rules of each font.
+- The panel announces the picker's switch with its state, keeps the focus when its window comes back to the front, and explains the menus of Firefox for Android.
+
+### Fixed
+
+- A pick is dropped when its tab goes to the back or leaves the page before the pixels are captured, and an older pick never replaces a newer one.
+- Links and buttons no longer react to the keyboard or a screen reader while the picker is on.
+- A selection of more than 120 characters is no longer called truncated when all of it was measured.
+- Failures to read or change the picker's state are shown in red with the last known state.
+- Screen readers announce the messages on the page, and removed frames are let go.
+
 ## [0.1.1] - 2026-12-17
 
 ### Added

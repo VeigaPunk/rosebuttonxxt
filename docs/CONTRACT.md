@@ -62,6 +62,7 @@ While on, in the top frame and every frame the grant reaches:
   that selection. The selection is still there afterwards.
 - Any other click → pixel report for the click point.
 - The click itself is consumed (no navigation, no page handler runs), in both cases.
+- A trusted click with no pointer gesture (`detail` 0: Enter/Space on a focused control or a screen-reader activation) is also consumed, without reporting.
 - No `click` activates the page while the picker is on: a gesture that created a selection
   (a drag, or the second click of a double click) is not reported and keeps its selection,
   but the `click` event it ends with is still consumed, so a link under it is not followed.
