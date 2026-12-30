@@ -29,7 +29,8 @@ const shortcutHelp = mount("[data-shortcut-help]");
 // The most-used rows have their own compact section; every complete family starts folded.
 const openFamilies = new Set();
 
-let state = { on: false, tabId: null, surface: "tab", reason: "Reading the picker state…" };
+let state = { on: false, tabId: null, surface: "", reason: "Reading the picker state…" };
+let stateError = false;
 let lastResult = null;
 let shortcut = "";
 let stateRevision = 0;
@@ -51,6 +52,7 @@ function renderOptions() {
     announce,
     openFamilies,
     shortcut,
+    surface: state.surface,
   };
 }
 
@@ -58,11 +60,13 @@ function render() {
   toggle.checked = state.on === true;
   switchWord.textContent = state.on ? "On" : "Off";
   document.body.setAttribute("data-picker-state", state.on ? "on" : "off");
-  statusLine.textContent = state.on
+  statusLine.textContent = state.on && !stateError
     ? "On for this tab. Select text and click for its font, or click a pixel for its color."
     : (state.reason || "Off for this tab.");
-  statusLine.setAttribute("data-tone", state.on ? "on" : "off");
-  shortcutHelp.textContent = shortcut ? `Toolbar or ${shortcut} also toggles this tab.` : "The toolbar button also toggles this tab.";
+  statusLine.setAttribute("data-tone", stateError ? "bad" : state.on ? "on" : "off");
+  shortcutHelp.textContent = state.surface === "tab"
+    ? "Use the switch above or Browser menu → Extensions → rosebutton on the page's tab to toggle the picker."
+    : shortcut ? `Toolbar or ${shortcut} also toggles this tab.` : "The toolbar button also toggles this tab.";
 
   const children = [];
   if (!state.on) children.push(renderOffState(state, shortcut, renderOptions()));
@@ -81,18 +85,28 @@ async function refreshState() {
   const revision = ++stateRevision;
   try {
     const next = await api.getState();
+    if (!next || typeof next.on !== "boolean") throw new Error(next?.message || "The background could not complete the request.");
     if (revision !== stateRevision) return;
+    // An unchanged state (for example a window refocus) keeps the current result nodes and focus.
+    if (
+      !stateError &&
+      next.on === state.on &&
+      next.tabId === state.tabId &&
+      next.surface === state.surface &&
+      next.reason === state.reason
+    ) return;
     state = next;
+    stateError = false;
     render();
   } catch (error) {
     if (revision !== stateRevision) return;
     state = {
-      on: false,
-      tabId: null,
-      surface: "tab",
+      ...state,
       reason: `Cannot read this tab's picker state: ${messageOf(error)}`,
     };
+    stateError = true;
     render();
+    announce(state.reason);
   }
 }
 
@@ -119,19 +133,20 @@ toggle.addEventListener("change", () => {
   toggle.disabled = true;
   statusLine.textContent = on ? "Turning the picker on…" : "Turning the picker off…";
   api.setOn(on).then((next) => {
+    if (!next || typeof next.on !== "boolean") throw new Error(next?.message || "The background could not complete the request.");
     if (revision !== stateRevision) return;
     state = next;
+    stateError = false;
     render();
     announce(state.on ? "Picker on for this tab." : `Picker off. ${state.reason || ""}`);
   }).catch((error) => {
     if (revision !== stateRevision) return;
     state = {
       ...state,
-      on: false,
       reason: `Cannot ${on ? "turn on" : "turn off"} the picker: ${messageOf(error)}`,
     };
+    stateError = true;
     render();
-    statusLine.setAttribute("data-tone", "bad");
     announce(state.reason);
   }).finally(() => {
     // A storage event can start a newer state refresh before this reply arrives; that must

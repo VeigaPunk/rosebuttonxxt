@@ -185,6 +185,9 @@ function createClickHarness() {
   return {
     link: { nodeType: 1, localName: "a" },
     messages,
+    killContext() {
+      runtime.id = "";
+    },
     setSelection(value) {
       selection = value;
     },
@@ -282,6 +285,163 @@ test("reports a preselection, consumes the click and keeps the selection", () =>
   assert.equal(selection.rangeCount, 1);
 });
 
+test("consumes a keyboard click with no pointer gesture without reporting", () => {
+  const harness = createClickHarness();
+  const click = harness.click({ target: harness.link, detail: 0, clientX: 0, clientY: 0 });
+  assert.equal(click.defaultPrevented, true);
+  assert.equal(click.immediateStopped, true);
+  assert.equal(click.propagationStopped, true);
+  assert.equal(harness.messages.length, 0);
+});
+
+test("a keyboard click without a live extension context disables and is not swallowed", () => {
+  const harness = createClickHarness();
+  harness.killContext();
+  const click = harness.click({ target: harness.link, detail: 0 });
+  assert.equal(click.defaultPrevented, false);
+  assert.equal(click.immediateStopped, false);
+  assert.equal(harness.messages.length, 0);
+});
+
+function buildReportForParagraph(text, cssRules = []) {
+  const messages = [];
+  const listeners = {};
+  const paragraph = {
+    nodeType: 1,
+    localName: "p",
+    parentElement: null,
+    childNodes: [],
+    hasAttribute: () => false,
+    checkVisibility: () => true,
+  };
+  const textNode = { nodeType: 3, nodeValue: text, parentElement: paragraph, parentNode: paragraph };
+  paragraph.firstChild = textNode;
+  paragraph.childNodes = [textNode];
+  const range = {
+    collapsed: false,
+    startContainer: textNode,
+    startOffset: 0,
+    endContainer: textNode,
+    endOffset: text.length,
+    commonAncestorContainer: textNode,
+    intersectsNode: () => true,
+    cloneRange() { return this; },
+  };
+  const selection = {
+    rangeCount: 1,
+    anchorNode: textNode,
+    anchorOffset: 0,
+    focusNode: textNode,
+    focusOffset: text.length,
+    direction: "forward",
+    getRangeAt: () => range,
+    removeAllRanges() {},
+    addRange() {},
+  };
+  const style = {
+    fontFamily: '"Inter", sans-serif',
+    fontSize: "16px",
+    fontWeight: "400",
+    fontStyle: "normal",
+    display: "block",
+    visibility: "visible",
+    opacity: "1",
+  };
+  const view = {
+    innerWidth: 800,
+    innerHeight: 600,
+    devicePixelRatio: 1,
+    parent: null,
+    getSelection: () => selection,
+    getComputedStyle: () => style,
+    addEventListener(type, listener) { listeners[type] = listener; },
+    setTimeout: () => 0,
+  };
+  view.parent = view;
+  const doc = {
+    nodeType: 9,
+    defaultView: view,
+    activeElement: null,
+    documentElement: null,
+    baseURI: "https://example.test/",
+    styleSheets: [{ href: null, cssRules: cssRules }],
+    fonts: [{ family: "Inter", status: "loaded" }],
+    getSelection: () => selection,
+  };
+  paragraph.ownerDocument = doc;
+  const runtime = {
+    id: "test-extension",
+    onMessage: { addListener() {} },
+    sendMessage(message) {
+      messages.push(message);
+      return new Promise(() => {});
+    },
+  };
+  const handle = picker.install({ browser: { runtime } }, doc);
+  handle.enable();
+  const clickEvent = {
+    target: paragraph,
+    isTrusted: true,
+    button: 0,
+    pointerId: 1,
+    isPrimary: true,
+    detail: 1,
+    clientX: 10,
+    clientY: 10,
+    preventDefault() {},
+    stopImmediatePropagation() {},
+    stopPropagation() {},
+  };
+  listeners.pointerdown?.(clickEvent);
+  listeners.pointerup?.(clickEvent);
+  listeners.click?.(clickEvent);
+  handle.disable();
+  assert.equal(messages.length, 1, "one font pick reported");
+  assert.equal(messages[0].kind, "font");
+  return messages[0].report;
+}
+
+test("a 300-character paragraph is measured in full without a truncation warning", () => {
+  const text = "A".repeat(300);
+  const report = buildReportForParagraph(text);
+  assert.equal(report.chars, 300);
+  assert.equal(Array.from(report.text).length, 120);
+  assert.equal(report.truncated, false);
+  assert.deepEqual(plain(report.notes), []);
+});
+
+test("long embedded fonts leave the src list and per-run face lists are capped at what the panel formats", () => {
+  const longSrc = `url("data:font/woff2;base64,${"A".repeat(3000)}") format("woff2")`;
+  const shortSrc = 'url("data:font/woff2;base64,AAAA") format("woff2")';
+  const rule = (src, unicodeRange) => ({
+    type: 5,
+    style: {
+      getPropertyValue(prop) {
+        return {
+          "font-family": "Inter",
+          src,
+          "font-weight": "400",
+          "unicode-range": unicodeRange || "",
+        }[prop] || "";
+      },
+    },
+  });
+  const fileSrc = 'url("https://fonts.test/inter.woff2") format("woff2")';
+  const rules = [rule(`${longSrc}, ${fileSrc}`), rule(longSrc, "U+30"), rule(`local("Inter"), ${longSrc}`, "U+31"), rule(shortSrc, "U+32")];
+  for (let i = 0; i < 70; i += 1) {
+    rules.push(rule(shortSrc, `U+${(0x2000 + i).toString(16).toUpperCase()}`));
+  }
+  const report = buildReportForParagraph("Hello world", rules);
+  assert.equal(report.runs.length, 1);
+  const faces = report.runs[0].faces;
+  assert.equal(faces.length, 32);
+  assert.equal(faces[0].src, fileSrc, "the snippets load the next address in the list");
+  assert.equal(faces[1].src, undefined);
+  assert.equal(faces[2].src, 'local("Inter")');
+  assert.equal(faces[3].src, shortSrc);
+  assert.ok(report.notes.some((note) => /32 font face rules/.test(note)));
+});
+
 test("computedFontKey groups by font properties, not by colour or spacing", () => {
   const base = {
     fontFamily: "Inter",
@@ -362,7 +522,7 @@ test("groupFontRuns applies sample, text, character, node and run caps", () => {
   ]);
   assert.equal(textCapped.text.length, 120);
   assert.equal(textCapped.chars, 130);
-  assert.equal(textCapped.truncated, true);
+  assert.equal(textCapped.truncated, false);
 
   const charsCapped = picker.groupFontRuns([
     { text: "a".repeat(20050), computed: font, element: "p", parentFontSizePx: 16 },
@@ -404,7 +564,7 @@ test("groupFontRuns counts code points and never splits an astral character", ()
     [{ text: "\u{1F600}".repeat(130), computed: { fontFamily: "Emoji" }, element: "p" }],
   );
   assert.equal(text.chars, 130);
-  assert.equal(text.truncated, true);
+  assert.equal(text.truncated, false);
   assert.equal(Array.from(text.text).length, 120);
   assert.doesNotMatch(text.text, /[\uD800-\uDBFF]$/);
 });
@@ -691,4 +851,202 @@ test("reportPrimary uses the rendered family, then the declared first family", (
   );
   assert.equal(picker.reportPrimary({ runs: [] }), "");
   assert.equal(picker.reportPrimary(null), "");
+});
+
+test("page confirmations are live status regions set after insertion, not aria-hidden", async () => {
+  const listeners = [];
+  const inDocument = [];
+  const timers = new Map();
+  let nextTimer = 1;
+
+  function fakeElement(tagName) {
+    const el = {
+      tagName,
+      localName: tagName,
+      nodeType: 1,
+      attributes: new Map(),
+      styles: new Map(),
+      _text: "",
+      shadowMode: null,
+      shadowChildren: [],
+      popped: false,
+      removed: false,
+      style: {
+        setProperty(property, value, priority) {
+          el.styles.set(property, { value, priority });
+        },
+      },
+      setAttribute(name, value) {
+        el.attributes.set(name, String(value));
+      },
+      getAttribute(name) {
+        return el.attributes.has(name) ? el.attributes.get(name) : null;
+      },
+      attachShadow({ mode }) {
+        el.shadowMode = mode;
+        return {
+          appendChild(child) {
+            child._host = el;
+            el.shadowChildren.push(child);
+          },
+        };
+      },
+      showPopover() {
+        el.popped = true;
+      },
+      hidePopover() {
+        el.popped = false;
+      },
+      remove() {
+        el.removed = true;
+        el.popped = false;
+        const index = inDocument.indexOf(el);
+        if (index >= 0) inDocument.splice(index, 1);
+      },
+      getBoundingClientRect() {
+        return { width: el.shadowChildren[0]?._text.length * 8 || 0, height: 28 };
+      },
+    };
+    Object.defineProperty(el, "textContent", {
+      get() {
+        return el._text;
+      },
+      set(value) {
+        el._text = String(value);
+        // A live region is only announced if its text changes while it is in the document.
+        el.textSetInDocument = inDocument.includes(el._host) || inDocument.includes(el);
+      },
+    });
+    return el;
+  }
+
+  const documentElement = fakeElement("html");
+  documentElement.appendChild = (child) => {
+    if (!inDocument.includes(child)) inDocument.push(child);
+    return child;
+  };
+
+  const view = {
+    innerWidth: 800,
+    innerHeight: 600,
+    devicePixelRatio: 1,
+    getSelection: () => null,
+    addEventListener(type, fn, options) {
+      listeners.push({ type, fn, signal: options?.signal });
+    },
+    requestAnimationFrame() {
+      return 1;
+    },
+    setTimeout(fn) {
+      fn();
+      return 0;
+    },
+  };
+  view.parent = view;
+
+  const replies = [];
+  let replyHandler = null;
+  const runtime = {
+    id: "test-extension",
+    onMessage: { addListener() {} },
+    sendMessage(message) {
+      replies.push(message);
+      return replyHandler
+        ? Promise.resolve(replyHandler(message))
+        : new Promise(() => {});
+    },
+  };
+  const pageGlobal = {
+    browser: { runtime },
+    setTimeout(fn, ms) {
+      const id = nextTimer;
+      nextTimer += 1;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+  };
+  const doc = {
+    defaultView: view,
+    activeElement: null,
+    documentElement,
+    body: null,
+    createElementNS: (_ns, tag) => fakeElement(tag),
+  };
+
+  function fire(type, extra = {}) {
+    const event = {
+      type,
+      target: null,
+      button: 0,
+      pointerId: 1,
+      isPrimary: true,
+      isTrusted: true,
+      detail: 1,
+      clientX: 40,
+      clientY: 50,
+      preventDefault() {},
+      stopImmediatePropagation() {},
+      stopPropagation() {},
+      composedPath: () => [],
+      ...extra,
+    };
+    for (const entry of [...listeners]) {
+      if (entry.type === type && !entry.signal?.aborted) entry.fn(event);
+    }
+  }
+
+  const assertStatusToast = (entry, expectedText) => {
+    assert.equal(entry.attributes.get("popover"), "manual");
+    assert.equal(entry.attributes.get("role"), "status");
+    assert.equal(entry.attributes.get("aria-live"), "polite");
+    assert.equal(entry.attributes.get("aria-atomic"), "true");
+    assert.equal(entry.attributes.has("aria-hidden"), false);
+    assert.equal(entry.shadowMode, "closed", "shadow root stays closed");
+    assert.equal(entry.styles.get("pointer-events").value, "none");
+    assert.equal(entry.styles.get("pointer-events").priority, "important");
+    assert.equal(inDocument.includes(entry), true, "host is in the document");
+    assert.equal(entry.shadowChildren.length, 1);
+    assert.equal(entry.shadowChildren[0]._text, expectedText);
+    assert.equal(entry.shadowChildren[0].textSetInDocument, true, "text set after insertion");
+    assert.equal(entry.popped, true, "shown in the top layer");
+  };
+
+  // 1. Android-style toggle on from the Extensions menu (no panel opens).
+  const handle = picker.install(pageGlobal, doc);
+  handle.enable();
+  assert.equal(inDocument.length, 1);
+  const onToast = inDocument[0];
+  assertStatusToast(onToast, "Rosebutton on");
+  assert.equal(onToast.styles.get("left").value, "28px");
+
+  // 2. A pixel pick removes the toast at pointerdown so the screenshot never shows it,
+  // and its error reply (shown with no panel open) is also a live status region.
+  replyHandler = () => ({ ok: false, message: "Reset zoom to 100% to pick a color." });
+  fire("pointerdown", { clientX: 60, clientY: 80 });
+  assert.equal(onToast.removed, true);
+  assert.equal(inDocument.length, 0);
+  fire("pointerup", { clientX: 60, clientY: 80 });
+  fire("click", { clientX: 60, clientY: 80 });
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].kind, "pixel");
+  assert.equal(inDocument.length, 1);
+  assertStatusToast(inDocument[0], "Reset zoom to 100% to pick a color.");
+
+  // 4. The 1800 ms timer hides it.
+  const hideTimer = [...timers.values()].find((t) => t.ms === 1800);
+  assert.ok(hideTimer, "confirmation has an 1800 ms hide timer");
+  hideTimer.fn();
+  assert.equal(inDocument.length, 0);
+
+  // 5. Android toggle off also announces itself through the same live region.
+  handle.enable();
+  handle.disable();
+  assert.equal(inDocument.length, 1);
+  assertStatusToast(inDocument[0], "Rosebutton off");
 });

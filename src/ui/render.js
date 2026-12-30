@@ -336,13 +336,16 @@ export function renderResult(result, core, options = {}) {
 
 export function renderEmpty(options = {}) {
   const document = documentFor(options);
+  const hint = options.surface === "tab"
+    ? "The click is captured by rosebutton; your selection stays selected. Use the switch above or Browser menu → Extensions → rosebutton on the page's tab to turn it off."
+    : "The click is captured by rosebutton; your selection stays selected. Press Esc to turn the picker off.";
   const root = node(document, "section", {
     className: "empty",
     attributes: { "data-empty-state": "" },
   },
   node(document, "h2", { text: "One click. Every definition." }),
   node(document, "p", { text: "Select text and click it to report its font. Click anywhere else to report that pixel's color." }),
-  node(document, "p", { className: "empty-hint", text: "The click is captured by rosebutton; your selection stays selected. Press Esc to turn the picker off." }));
+  node(document, "p", { className: "empty-hint", text: hint }));
   if (options.shortcut) {
     root.appendChild(node(document, "p", { className: "shortcut-line" },
       node(document, "kbd", { text: options.shortcut }),
@@ -361,7 +364,9 @@ export function renderOffState(state, shortcut = "", options = {}) {
     }),
     node(document, "p", {
       className: "off-instructions",
-      text: "Use the switch above or the rosebutton toolbar button to turn it on.",
+      text: state.surface === "tab"
+        ? "Use the switch above or Browser menu → Extensions → rosebutton on the page's tab to turn it on."
+        : "Use the switch above or the rosebutton toolbar button to turn it on.",
     }));
   if (shortcut) {
     root.appendChild(node(document, "p", { className: "shortcut-line" },

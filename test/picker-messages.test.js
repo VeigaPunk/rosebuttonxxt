@@ -143,3 +143,75 @@ test("re-injection and enable/disable keep one controller and one listener set",
   first.disable();
   assert.equal(aborted, 1);
 });
+
+test("disable removes iframe load listeners and releases frames whose removeEventListener throws", () => {
+  let observerCallback = null;
+  let messageListener = null;
+  const listeners = {};
+  const doc = {
+    nodeType: 9,
+    querySelectorAll(selector) {
+      return selector === "iframe" ? [frameA, frameB] : [];
+    },
+  };
+  const makeFrame = (throwOnRemove) => {
+    const added = new Map();
+    const removed = [];
+    return {
+      nodeType: 1,
+      localName: "iframe",
+      removed,
+      added,
+      addEventListener(type, fn) { added.set(type, fn); },
+      removeEventListener(type, fn) {
+        removed.push(fn);
+        if (throwOnRemove) throw new Error("frame detached");
+        added.delete(type);
+      },
+    };
+  };
+  const frameA = makeFrame(false);
+  const frameB = makeFrame(true);
+
+  const sandbox = {
+    document: doc,
+    console,
+    AbortController,
+    MutationObserver: class {
+      constructor(callback) { observerCallback = callback; }
+      observe() {}
+      disconnect() {}
+    },
+    addEventListener(type, fn) { listeners[type] = fn; },
+    chrome: {
+      runtime: {
+        onMessage: { addListener(fn) { messageListener = fn; } },
+        sendMessage() { return Promise.resolve({ ok: true }); },
+      },
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: "src/content/picker.js" });
+  messageListener({ type: MSG.ENABLE });
+  // Iframes that appear while the picker is armed are tracked through the observer.
+  observerCallback([{ removedNodes: [], addedNodes: [frameA, frameB] }]);
+
+  assert.equal(frameA.added.get("load") !== undefined, true);
+  assert.equal(frameB.added.get("load") !== undefined, true);
+
+  // Removing a frame whose removeEventListener throws still forgets it and releases it.
+  observerCallback([{ removedNodes: [frameB], addedNodes: [] }]);
+  assert.equal(frameB.removed.length, 1);
+  observerCallback([{ removedNodes: [frameB], addedNodes: [] }]);
+  assert.equal(frameB.removed.length, 1, "frameB was removed from frameControls");
+
+  // Re-add frameB so disable itself meets a throwing removeEventListener.
+  observerCallback([{ removedNodes: [], addedNodes: [frameB] }]);
+  messageListener({ type: MSG.DISABLE });
+  assert.equal(frameA.removed.length, 1, "disable removes frameA's load listener");
+  assert.equal(frameA.added.has("load"), false);
+  assert.equal(frameB.removed.length, 2, "a throwing listener removal still releases the control");
+
+  messageListener({ type: MSG.DISABLE });
+  assert.equal(frameA.removed.length, 1, "the frame map was cleared, so a second disable is a no-op");
+});

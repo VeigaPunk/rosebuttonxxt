@@ -12,8 +12,9 @@
 //   - any other click
 //       -> a pixel report for the click point, mapped to the top viewport.
 // Every click that ends a primary gesture is consumed (capture phase, link navigation
-// and page click handlers stopped), whether it reports or not. Escape turns the picker
-// off for the tab.
+// and page click handlers stopped), whether it reports or not. Keyboard and assistive
+// clicks with no pointer gesture are consumed without reporting. Escape turns the
+// picker off for the tab.
 //
 // The page never sees a named global: the only state this script leaves behind is one
 // symbol-keyed controller on the isolated world's global, so re-injection is idempotent.
@@ -313,13 +314,10 @@
       if (used <= 0) break;
 
       if (textChars < caps.text) {
+        // Only the preview quote is capped here; the whole piece is still measured.
         const add = takeCodePoints(piece, caps.text - textChars);
-        const addCount = countCodePoints(add);
         text += add;
-        textChars += addCount;
-        if (addCount < used) truncated = true;
-      } else {
-        truncated = true;
+        textChars += countCodePoints(add);
       }
 
       const key = computedFontKey(item.computed);
@@ -701,10 +699,10 @@
         state.frameControls.delete(frame);
         try {
           frame.removeEventListener("load", control.arm);
-          releaseFrameControl(control);
         } catch {
-          // A detached document needs no further cleanup.
+          // A detached frame may refuse listener changes; still release its control.
         }
+        releaseFrameControl(control);
       });
     }
 
@@ -807,9 +805,15 @@
         state.frameObserver.disconnect();
         state.frameObserver = null;
       }
-      if (wasArmed) {
-        for (const control of state.frameControls.values()) releaseFrameControl(control);
+      for (const [frame, control] of state.frameControls) {
+        try {
+          frame.removeEventListener("load", control.arm);
+        } catch {
+          // The listener is gone with a frame that can no longer listen.
+        }
+        releaseFrameControl(control);
       }
+      state.frameControls.clear();
       hideConfirmation();
       if (wasArmed) showConfirmation(16, 16, "Rosebutton off", true);
       return wasArmed;
@@ -885,7 +889,20 @@
       if (!state.armed) return;
       if (event.isTrusted === false) return;
       const gesture = state.gesture;
-      if (!gesture) return;
+      if (!gesture) {
+        // Keyboard (Enter/Space) and screen-reader activations fire a trusted click
+        // with detail 0 and no pointerdown: consume it so it never activates the page.
+        if (event.detail === 0) {
+          if (!contextAlive()) {
+            disable();
+            return;
+          }
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          event.stopPropagation();
+        }
+        return;
+      }
       state.gesture = null;
       // An orphaned script can report nothing, so it must not swallow the click either.
       if (!contextAlive()) {
@@ -1991,6 +2008,7 @@
       const truncated = walkState.truncated || grouped.truncated;
       const faceData = collectFontFaces(walkState);
       const probe = probeContext();
+      let facesCapped = false;
       const runs = grouped.runs.map((run) => {
         let rendered;
         try {
@@ -2009,9 +2027,10 @@
           };
         }
         const wanted = rendered.family ? normalizeFamily(rendered.family) : "";
-        const faces = wanted
+        const matching = wanted
           ? faceData.faces.filter((face) => normalizeFamily(face.family) === wanted)
           : [];
+        if (matching.length > MAX_LISTED_FACES) facesCapped = true;
         return {
           chars: run.chars,
           sample: run.sample,
@@ -2023,11 +2042,12 @@
           parentFontSizePx: run.parentFontSizePx,
           computed: run.computed || {},
           rendered,
-          faces,
+          faces: matching.slice(0, MAX_LISTED_FACES),
         };
       });
 
       const notes = faceData.notes.slice();
+      if (facesCapped) notes.push(`Only the first ${MAX_LISTED_FACES} font face rules are listed for each font.`);
       if (runs.length === 0) notes.push("The selection has no visible text.");
       if (truncated) {
         notes.push("The selection is large, so the report covers only its first part.");
@@ -2073,6 +2093,9 @@
         .join(",");
     }
 
+    /** As many face rules per font as the panel formats (MAX_FACES in src/font/values.js). */
+    const MAX_LISTED_FACES = 32;
+
     function cleanFaceInfo(raw) {
       if (!raw) return null;
       const family = cleanFamilyName(raw.family);
@@ -2100,7 +2123,17 @@
         face.status = raw.status;
       }
       const src = normalizeDescriptor(raw.src);
-      if (src) face.src = src;
+      if (src) {
+        // A font embedded in the stylesheet can be megabytes long: leave its entry out, so the next address in the list is
+        // the one that the snippets load.
+        const listed = src
+          .replace(
+            /url\(\s*(["'])?data:[^)]*\1\s*\)(?:\s*(?:format|tech)\([^)]*\))*\s*,?\s*/gi,
+            (match) => (match.length > 1024 ? "" : match),
+          )
+          .replace(/^[\s,]+|[\s,]+$/g, "");
+        if (listed) face.src = listed;
+      }
       if (typeof raw.sheet === "string" && raw.sheet) face.sheet = raw.sheet;
       return face;
     }
@@ -2770,7 +2803,9 @@
       try {
         host = doc.createElementNS(XHTML, "div");
         host.setAttribute("popover", "manual");
-        host.setAttribute("aria-hidden", "true");
+        host.setAttribute("role", "status");
+        host.setAttribute("aria-live", "polite");
+        host.setAttribute("aria-atomic", "true");
         setImportant(host, "all", "initial");
         setImportant(host, "display", "block");
         setImportant(host, "position", "fixed");
@@ -2819,12 +2854,13 @@
         // swallowed by the element that is removed at pointerdown.
         setImportant(box, "pointer-events", "none");
         setImportant(box, "user-select", "none");
-        box.textContent = text;
         shadow.appendChild(box);
 
         const root = doc.documentElement || doc.body;
         if (!root) return;
         root.appendChild(host);
+        // Text added after the live region is in the document is announced by screen readers.
+        box.textContent = text;
       } catch {
         try {
           if (host && host.remove) host.remove();

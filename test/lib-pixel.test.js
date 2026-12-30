@@ -33,6 +33,9 @@ function installFakeBrowser({ offscreen = true } = {}) {
   const calls = {
     fetch: 0,
     canvases: 0,
+    sizes: [],
+    draws: [],
+    reads: [],
     closed: 0,
     drawn: null,
     blob: null,
@@ -53,21 +56,32 @@ function installFakeBrowser({ offscreen = true } = {}) {
     return { width: 2, height: 2, close: () => { calls.closed += 1; } };
   };
 
-  const makeContext = () => ({
-    drawImage(bitmap) {
-      calls.drawn = bitmap;
-    },
-    getImageData(x, y, width, height) {
-      assert.deepEqual([x, y, width, height], [0, 0, 2, 2]);
-      return { width, height, data: new Uint8ClampedArray(PIXELS) };
-    },
-  });
+  const makeContext = () => {
+    let sourceX = 0;
+    let sourceY = 0;
+    return {
+      drawImage(bitmap, ...args) {
+        calls.drawn = bitmap;
+        calls.draws.push(args);
+        sourceX = args.length >= 8 ? args[0] : 0;
+        sourceY = args.length >= 8 ? args[1] : 0;
+      },
+      getImageData(x, y, width, height) {
+        calls.reads.push([x, y, width, height]);
+        if (x === 0 && y === 0 && width === 1 && height === 1) {
+          const offset = (sourceY * 2 + sourceX) * 4;
+          return { width, height, data: new Uint8ClampedArray(PIXELS.slice(offset, offset + 4)) };
+        }
+        return { width, height, data: new Uint8ClampedArray(PIXELS) };
+      },
+    };
+  };
 
   if (offscreen) {
     globalThis.OffscreenCanvas = class {
       constructor(width, height) {
         calls.canvases += 1;
-        assert.deepEqual([width, height], [2, 2]);
+        calls.sizes.push([width, height]);
       }
 
       getContext(type, options) {
@@ -87,7 +101,7 @@ function installFakeBrowser({ offscreen = true } = {}) {
           width: 0,
           height: 0,
           getContext(type, options) {
-            assert.deepEqual([this.width, this.height], [2, 2]);
+            calls.sizes.push([this.width, this.height]);
             calls.contextType = type;
             calls.contextOptions = options;
             return makeContext();
@@ -530,6 +544,9 @@ test("sampleCapturedPixel decodes, maps and samples the pixel", async () => {
     });
     assert.equal(browser.calls.fetch, 0);
     assert.equal(browser.calls.closed, 1);
+    assert.deepEqual(browser.calls.sizes, [[1, 1]], "samples on a 1×1 canvas, never the full frame");
+    assert.deepEqual(browser.calls.draws, [[1, 1, 1, 1, 0, 0, 1, 1]]);
+    assert.deepEqual(browser.calls.reads, [[0, 0, 1, 1]]);
   } finally {
     browser.restore();
   }
@@ -590,6 +607,8 @@ test("sampleCapturedPixel throws user-facing errors instead of guessing", async 
       }),
       /^Error: Cannot decode the screenshot: the image data is not a PNG\.$/,
     );
+    assert.deepEqual(browser.calls.draws, [], "rejected points never draw the screenshot");
+    assert.deepEqual(browser.calls.reads, [], "rejected points never read frame pixels");
   } finally {
     browser.restore();
   }

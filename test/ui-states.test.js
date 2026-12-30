@@ -162,6 +162,28 @@ if (import.meta.main) {
     assertNoImages(document);
   });
 
+  test("the tab surface names the Extensions menu, never a toolbar button or Esc", () => {
+    const document = makeDocument();
+    const empty = renderEmpty({ document, surface: "tab" });
+    assert.match(byClass(empty, "empty-hint").textContent, /Browser menu → Extensions → rosebutton/);
+    assert.match(byClass(empty, "empty-hint").textContent, /switch above/);
+    assert.doesNotMatch(empty.textContent, /Esc\b|toolbar/i);
+
+    const off = renderOffState(
+      { on: false, tabId: 7, surface: "tab", reason: "Turned off." },
+      "",
+      { document, surface: "tab" },
+    );
+    assert.match(byClass(off, "off-instructions").textContent, /Browser menu → Extensions → rosebutton/);
+    assert.match(byClass(off, "off-instructions").textContent, /switch above/);
+    assert.doesNotMatch(off.textContent, /Esc\b|toolbar/i);
+
+    const desktopEmpty = renderEmpty({ document, surface: "sidePanel" });
+    assert.match(byClass(desktopEmpty, "empty-hint").textContent, /Press Esc/);
+    const desktopOff = renderOffState({ on: false, tabId: 7, surface: "sidebar" }, "", { document });
+    assert.match(byClass(desktopOff, "off-instructions").textContent, /toolbar button/);
+  });
+
   test("a rejected clipboard write shows Copy failed and announces it", async () => {
     const document = makeDocument();
     const clipboard = makeClipboard({ fail: true });

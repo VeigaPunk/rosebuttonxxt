@@ -1498,7 +1498,7 @@ try {
     await a.navigate(`${crossOrigin}/navigated.html`);
     await a.waitOn(false, "picker off after cross-origin navigation", 12_000);
     const refused = await a.setOn(true);
-    check(refused.on === false && /cannot read this page/i.test(refused.reason ?? "") && /toolbar button/i.test(refused.reason ?? ""), `State after set-on true without a grant: ${JSON.stringify(refused)}`);
+    check(refused.on === false && /cannot read this page|loaded another page/i.test(refused.reason ?? "") && /toolbar button/i.test(refused.reason ?? ""), `State after set-on true without a grant: ${JSON.stringify(refused)}`);
     await waitFor(async () => (await a.panelText()).includes(refused.reason), "the real panel to show why it cannot turn on", 5000);
     return `set-on false -> off, no report; set-on true -> on, pick works; panel switch off/on, pick works; without a grant -> "${refused.reason}"`;
   });
